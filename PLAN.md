@@ -1,17 +1,17 @@
 # Mevzuat Asistanı: 5 Günlük Plan
 
-**Hedef:** İş ilanındaki her maddeyi gösterebileceğim, ölçümlü ve çalışan bir proje.
+**Hedef:** RAG, MCP/agent ve değerlendirme tekniklerini tek projede gösteren, ölçümlü ve çalışan bir proje.
 **Durum işaretleri:** ✅ bitti · 🔄 sırada · ⬜ başlamadı
 
 ## Genel bakış
 
-| Gün | Tema | Çıktı | İlandaki karşılığı | Durum |
+| Gün | Tema | Çıktı | Kapsadığı konular | Durum |
 |---|---|---|---|---|
 | 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
 | 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2 | Prompt sürümleme, halüsinasyon, RAG retrieval eval | 🔄 |
 | 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail | MCP araç/agent mimarisi, TS/JS, SQL | ⬜ |
 | 4 | Ölçüm | Eval runner, kategori bazlı rapor, model karşılaştırması | Open-weight modeller, retrieval değerlendirme | ⬜ |
-| 5 | Dağıtım + hazırlık | Docker, Kubernetes, README, mülakat provası | Linux/container/K8s, REST | ⬜ |
+| 5 | Dağıtım + hazırlık | Docker, Kubernetes, README | Linux/container/K8s, REST | ⬜ |
 
 ## Akış (hedef mimari)
 
@@ -56,7 +56,6 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 2.7 | FastAPI: `/ask`, `/search`, `/health`, `/metrics` | `curl` ile çalışıyor |
 | 2.8 | Prompt **v2** + değişiklik notu | v1 / v2 aynı sette karşılaştırıldı |
 
-**Mülakat cümlesi:** "Dense aramanın kesin ifadelerde zayıf kaldığını ölçtüm (k07 10. sıra), BM25 + RRF ve reranker ekleyip sırayı şu sayıya çıkardım."
 
 ## Gün 3: MCP, agent, SQL ⬜
 
@@ -69,7 +68,6 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 3.5 | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru |
 | 3.6 | **Zehirli belge** testi (dolaylı prompt injection) | Sahte belgeye uyulmadığı ölçüldü |
 
-**Mülakat cümlesi:** "Araçları MCP ile sundum, SQL aracını hem kodla hem DB yetkisiyle iki katlı kısıtladım."
 
 ## Gün 4: Ölçüm ve model karşılaştırması ⬜
 
@@ -84,8 +82,6 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 4.7 | CI kapısı: Recall düşerse build kırılır | GitHub Actions veya yerel betik |
 | 4.8 | **RAG'siz baz çizgisi:** aynı sorular (1) belgesiz, (2) 4982'nin tamamı bağlamda, (3) RAG ile | Üç yöntemin doğruluk, hız ve kaynak gösterme tablosu |
 
-**Mülakat cümlesi:** "Tek toplam sayıya değil kategori bazlı sayılara bakıyorum, kararlarımı bu tabloyla verdim."
-**"RAG şart mı?" sorusu için:** "Ben de merak ettim, RAG'siz üç yöntemi ölçtüm, sonuç şu tablo."
 
 ## Gün 5: Dağıtım ve hazırlık ⬜
 
@@ -97,37 +93,11 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 5.4 | HPA ve NetworkPolicy taslağı | Manifest hazır, anlatabiliyorum |
 | 5.5 | **README**: sayılar önce, "işe yaramayanlar" bölümü | 1 dakikada proje anlaşılıyor |
 | 5.6 | `SOZLUK.md` son tekrar | Hiçbir terimde takılmıyorum |
-| 5.7 | **Mülakat provası** (10 soru, sesli) | Cevaplar 1-2 dakikada bitiyor |
 
 ---
-
-## İlan maddesi → projede nerede?
-
-| İlan şartı | Projede karşılığı | Gün |
-|---|---|---|
-| LLM, RAG, prompt mühendisliği | `app/`, `prompts/` | 1-2 |
-| Vektör veritabanı | Qdrant, HNSW, cosine | 1 |
-| Prompt sürümleme | `prompts/answer/v1.yaml`, v2 | 2 |
-| Halüsinasyon yönetimi | Citation doğrulama, "bilmiyorum", faithfulness | 2, 4 |
-| Open-weight modeller | Qwen2.5, Llama, Gemma (Ollama) | 4 |
-| MCP ile araç/agent mimarisi | TS MCP server + agent | 3 |
-| Python + sunucu tarafı TS/JS | FastAPI + MCP server (TS) | 2-3 |
-| Linux, konteyner, Kubernetes | Docker, K8s manifestleri | 5 |
-| REST API entegrasyonu | `/ask`, `/search` | 2 |
-| SQL / saklı yordam (tercihen) | `query_db` aracı + guardrail | 3 |
-| RAG retrieval değerlendirme (tercihen) | Eval runner, Recall/MRR | 4 |
 
 ## Cem'in elle yapacağı işler
 
 - [x] **17 soru** (parafraz 7, cok_madde 5, cevapsiz 5) eklendi. Köken `claude_assisted_reviewed` olarak işlendi (soruları Claude yardımıyla yazdım, ben onayladım).
 - [x] `uv run python -m scripts.review_eval --check` ile etiketleri doğrula
 - [ ] Gün 2'de golden sete birkaç zor soru ekle (mevzuata bakarak, kelime örtüşmesi az olan)
-- [ ] Gün 5'te mülakat provasını sesli yap
-
-## Mülakat öncesi kontrol listesi
-
-- [ ] Projeyi 2 dakikada anlatabiliyorum (problem → mimari → ölçüm → sonuç)
-- [ ] "Neden bu chunk boyutu / embedding / LLM?" cevabım sayıya dayanıyor
-- [ ] Başarısız olan bir şeyi ve nasıl düzelttiğimi anlatabiliyorum (deterministik ID bug'ı, k07)
-- [ ] Veri kurum dışına çıkmayacak mimariyi çizebiliyorum
-- [ ] stdio ile HTTP MCP farkını, Ollama ile vLLM farkını söyleyebiliyorum

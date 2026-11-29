@@ -1,6 +1,6 @@
-# Mevzuat Asistanı: Kavramlar Sözlüğü ve Mülakat Notları
+# Mevzuat Asistanı: Kavramlar Sözlüğü
 
-Bu dosya projede geçen kavramları ve mülakatta gelebilecek sorulara hazır cevap taslaklarını içerir.
+Bu dosya projede geçen kavramları ve kullanılan komut/dosyaları açıklar.
 
 **İçindekiler**
 1. [Proje dosyaları](#1-proje-dosyaları)
@@ -11,10 +11,9 @@ Bu dosya projede geçen kavramları ve mülakatta gelebilecek sorulara hazır ce
 6. [MCP transport türleri](#6-mcp-transport-türleri)
 7. [Deterministik ID](#7-deterministik-id)
 8. [Arama ile cevap farkı ve dipnot bulgusu](#8-arama-ile-cevap-farkı-ve-dipnot-bulgusu)
-9. [Mülakat cevap taslakları](#9-mülakat-cevap-taslakları)
-10. [Sıra (rank), top-k ve neden farklı maddeler gelir](#10-sıra-rank-top-k-ve-neden-farklı-maddeler-gelir)
-11. [Eval seti: soru türleri, sızıntı, ilk ölçüm](#11-eval-seti-soru-türleri-sızıntı-ilk-ölçüm)
-12. [Kod notları: Türkçe büyük/küçük harf, review betiği, search betiği](#12-kod-notları)
+9. [Sıra (rank), top-k ve neden farklı maddeler gelir](#9-sıra-rank-top-k-ve-neden-farklı-maddeler-gelir)
+10. [Eval seti: soru türleri, sızıntı, ilk ölçüm](#10-eval-seti-soru-türleri-sızıntı-ilk-ölçüm)
+11. [Kod notları: Türkçe büyük/küçük harf, review betiği, search betiği](#11-kod-notları)
 
 ---
 
@@ -284,29 +283,7 @@ Qdrant'a **upsert** ile yazılır: "Bu ID varsa üzerine yaz, yoksa ekle." Inges
 
 ---
 
-## 9. Mülakat cevap taslakları
-
-### "Neden bu chunk boyutu, neden bu embedding modeli?"
-> "Mevzuatta anlamın birimi madde. Sabit uzunlukta bölmek maddeyi ortadan keser ve 'Madde 21' diye kaynak gösteremem. Bu yüzden regex ile madde sınırından böldüm. Medyan parça 1062 karakter, yani yaklaşık 300 token; embedding için de LLM bağlamı için de rahat bir boyut. 1500 karakteri aşan maddeleri 200 karakterlik örtüşmeyle böldüm ki sınırdaki cümle kaybolmasın. Bu bir varsayımdı, bu yüzden golden set'te 800 karakter, 1500 karakter ve madde bütünü seçeneklerini karşılaştırdım, sonuç şu tabloda.
-> Embedding için bge-m3'ü seçtim: çok dilli ve Türkçe'de güçlü, MIT lisanslı olduğu için kurum içinde çalışır, 8K token alabildiği için uzun maddeleri kesmez. Seçimi de Recall@5 ile doğruladım."
-
-### "Veri kurum dışına çıkmamalı. Mimariyi nasıl kurarsın?"
-> "Hiçbir bileşen dış API'ye gitmez:
-> - **LLM:** Open-weight model (Qwen, Apache 2.0), kurumun GPU sunucularında, Kubernetes üzerinde **vLLM** ile.
-> - **Embedding ve reranker:** bge-m3 ve bge-reranker, kurum içinde.
-> - **Vektör DB:** Qdrant, kalıcı disk (PersistentVolume) ile cluster içinde.
-> - **Ağ:** Kubernetes **NetworkPolicy** ile internete çıkış kapalı. Modeller bir kez indirilip kurum içi registry'ye konur.
-> - **Erişim:** API gateway'de kurumun kimlik sistemiyle (LDAP/SSO) doğrulama ve **audit log**.
-> - **KVKK:** Loglarda kişisel veri maskelenir.
-> - **MCP server'ları:** HTTP transport ile cluster içinde ve yetkilendirmeli.
-> - **Ödünleşim:** Open-weight modeller en iyi kapalı modellerden biraz zayıf. Bunu retrieval kalitesi, reranker ve sürekli eval ile telafi ediyorum ve farkı sayıyla ölçüyorum."
-
-### "RAG projende karşılaştığın bir sorun?"
-> "Ingestion idempotent olsun diye deterministik ID kullandım, ama gerçek veride madde etiketleri tekil değildi. Değiştirici kanunların geçici maddeleri numaralandırmayı yeniden başlatıyordu ve 16 parça sessizce birbirinin üzerine yazılacaktı. Veritabanına yazmadan önce dry-run'da ID çakışma kontrolü yaparak yakaladım, ID'ye geçiş sayacı ekledim ve bunun için test yazdım."
-
----
-
-## 10. Sıra (rank), top-k ve neden farklı maddeler gelir
+## 9. Sıra (rank), top-k ve neden farklı maddeler gelir
 
 Arama sistemi **tek bir cevap** döndürmez. Soruyu vektöre çevirir, tüm parçalarla cosine skorunu hesaplar ve **sıralı bir liste** verir. Bu listenin ilk **k** tanesi (bizde k=5) LLM'e bağlam olarak verilir. Buna **top-k** denir.
 
@@ -341,7 +318,7 @@ Doğru cevap 6698 M21'de ("Kurul dokuz üyeden oluşur") ama skoru 0.567 ile **1
 
 ---
 
-## 11. Eval seti: soru türleri, sızıntı, ilk ölçüm
+## 10. Eval seti: soru türleri, sızıntı, ilk ölçüm
 
 ### Dosyalar
 - `eval/draft.jsonl`: LLM'in yazdığı **taslak** sorular (23 adet). Onaylanınca `status: approved` olur.
@@ -375,7 +352,7 @@ Etiket yanlışsa (madde numarası hatalı yazıldıysa) sistem doğru bulsa bil
 
 ---
 
-## 12. Kod notları
+## 11. Kod notları
 
 ### Türkçe büyük/küçük harf (`tr_lower`, `tr_upper`)
 Python'un `"İHALE".lower()` sonucu `i̇hale` (i + birleşik nokta) olur ve `"ISPARTA".lower()` `isparta` olur, ama doğrusu `ısparta`. Türkçe'de **I → ı, İ → i**. `tr_lower` önce bu iki harfi elle çevirir, sonra `.lower()` çağırır. `tr_upper` da `i → İ, ı → I` yapar, "GEÇİCİ MADDE" etiketlerini doğru üretmek için gerekli. Test: `tr_lower("İHALE ISPARTA") == "ihale ısparta"`.
@@ -391,8 +368,3 @@ Hızlı deneme aracı: `uv run python -m scripts.search "soru" -k 5`. Çıktı s
 
 ### Test dosyası (`tests/test_text.py`)
 6 test: Türkçe küçük harf, tokenize, madde etiketleri, deterministik ID, tekrar eden etiketlerde benzersiz ID, uzun maddenin örtüşmeyle bölünmesi. Çalıştır: `uv run pytest`.
-
----
-
-### Ek mülakat cevabı: "Eval setini nasıl oluşturdun, ölçümlere güveniyor musun?"
-> "40 soruluk bir golden set kurdum, kategorilere ayırdım: tek madde, kesin ifade, parafraz, çok madde ve cevapsız. İlk 23 soruyu LLM'e taslak yazdırdım ama tek tek gerçek madde metniyle karşılaştırıp onayladım. Bu sorularda sızıntı var, çünkü LLM maddenin kelimelerini kullanıyor ve Recall@5 1.00 çıktı, bu iyimser. Kalan 17 soruyu kendim yazdım (parafraz, çok madde, cevapsız). Raporda iki grubu ayrı gösteriyorum, aradaki fark sızıntı payı. Tek bir toplam sayıya değil kategori bazlı sayılara bakıyorum, çünkü 'tek_madde 0.93' ile 'kelime_kesin 0.75' farklı zayıflıkları gösteriyor."
