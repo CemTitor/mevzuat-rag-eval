@@ -5,3 +5,5 @@ data/chunks.jsonl
 data/raw/*.pdf
 .DS_Store
 .pytest_cache/
+.claude/
+.agents/
