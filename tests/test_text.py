@@ -48,3 +48,34 @@ def test_long_madde_is_split_with_overlap():
     assert len(chunks) > 1
     assert all(c.madde == "MADDE 5" for c in chunks)
     assert [c.part for c in chunks] == list(range(len(chunks)))
+
+
+FOOTNOTED = """MADDE 102 – Memurlara yıllık izin verilir.
+162 2/7/2018 tarihli ve 703 sayılı Kanun Hükmünde Kararnamenin 182 nci maddesiyle bu maddenin
+birinci fıkrasında yer alan “Bakanlar Kurulunca” ibaresi “Cumhurbaşkanınca” şeklinde değiştirilmiştir.
+Hizmeti on yıldan fazla olanlar için 30 gündür.
+163 25/4/2013 tarihli ve 6470 sayılı Kanunun 1 inci maddesiyle bu fıkraya cümle eklenmiştir.
+MADDE 103 – Diğer hüküm.
+"""
+
+
+def test_strip_footnotes_removes_blocks_keeps_law_text():
+    from app.text import strip_footnotes
+    out, n = strip_footnotes(FOOTNOTED)
+    assert n == 2
+    assert "Cumhurbaşkanınca" not in out and "6470" not in out
+    assert "30 gündür" in out and "MADDE 103" in out
+
+
+def test_strip_footnotes_leaves_unterminated_block():
+    from app.text import strip_footnotes
+    text = "5 1/1/2020 tarihli ve 1 sayılı Kanun ile\n" + "devam eden madde metni\n" * 10
+    out, n = strip_footnotes(text)
+    assert n == 0 and out == text
+
+
+def test_chunk_strip_notes_flag():
+    dirty = chunk_by_madde(FOOTNOTED, source="657")
+    clean_ = chunk_by_madde(FOOTNOTED, source="657", strip_notes=True)
+    assert "703 sayılı" in dirty[0].text and "703 sayılı" not in clean_[0].text
+    assert [c.id for c in dirty] == [c.id for c in clean_]  # aynı madde, aynı id

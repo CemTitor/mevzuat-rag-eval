@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "name": "day2_bm25f5_clean",
+    "date": "2026-11-30",
+    "retriever": "bm25_f5",
+    "collection": "mevzuat_clean",
+    "n_questions": 40,
+    "golden_hash": "c7866ff604",
+    "origins": {
+      "llm_draft_reviewed": 23,
+      "claude_assisted_reviewed": 17
+    },
+    "n_unanswerable": 5,
+    "seconds": 0.1
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 15,
+      "mrr": 0.713,
+      "recall@1": 0.533,
+      "recall@3": 0.933,
+      "recall@5": 1.0,
+      "recall@10": 1.0
+    },
+    "TOPLAM": {
+      "n": 35,
+      "mrr": 0.536,
+      "recall@1": 0.386,
+      "recall@3": 0.6,
+      "recall@5": 0.714,
+      "recall@10": 0.757
+    },
+    "kelime_kesin": {
+      "n": 8,
+      "mrr": 0.559,
+      "recall@1": 0.5,
+      "recall@3": 0.5,
+      "recall@5": 0.625,
+      "recall@10": 0.625
+    },
+    "parafraz": {
+      "n": 7,
+      "mrr": 0.27,
+      "recall@1": 0.143,
+      "recall@3": 0.286,
+      "recall@5": 0.429,
+      "recall@10": 0.571
+    },
+    "cok_madde": {
+      "n": 5,
+      "mrr": 0.34,
+      "recall@1": 0.1,
+      "recall@3": 0.2,
+      "recall@5": 0.4,
+      "recall@10": 0.5
+    }
+  },
+  "by_origin": {
+    "llm_draft_reviewed": {
+      "n": 23,
+      "mrr": 0.66,
+      "recall@1": 0.522,
+      "recall@3": 0.783,
+      "recall@5": 0.87,
+      "recall@10": 0.87
+    },
+    "TOPLAM": {
+      "n": 35,
+      "mrr": 0.536,
+      "recall@1": 0.386,
+      "recall@3": 0.6,
+      "recall@5": 0.714,
+      "recall@10": 0.757
+    },
+    "claude_assisted_reviewed": {
+      "n": 12,
+      "mrr": 0.299,
+      "recall@1": 0.125,
+      "recall@3": 0.25,
+      "recall@5": 0.417,
+      "recall@10": 0.542
+    }
+  }
+}

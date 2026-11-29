@@ -40,6 +40,33 @@ def clean(text: str) -> str:
     return text.strip()
 
 
+# Sayfa altı dipnotu: "162 2/7/2018 tarihli ve 703 sayılı KHK'nin ... değiştirilmiştir."
+# pypdf bunları madde metninin arasına karıştırır. Başlangıç: satır başında dipnot no + tarih.
+# Bitiş: "-mıştır./-miştir./-muştur./-müştür." ile biten satır (eklenmiştir, değiştirilmiştir...).
+_FN_START = re.compile(r"^\s*\d{1,3}\s+\d{1,2}/\d{1,2}/\d{4}\s+tarihli")
+_FN_END = re.compile(r"(?:m[ıiuü]şt[ıiuü]r|ed[ıi]lm[ıi]şt[ıi]r)\.[\s\"”’)]*$")
+_FN_MAX_LINES = 8  # bitiş bulunamazsa bu kadar satırdan sonra vazgeç (madde metnini silmemek için)
+
+
+def strip_footnotes(text: str) -> tuple[str, int]:
+    """Dipnot bloklarını siler. (temiz metin, silinen dipnot sayısı) döner.
+
+    Muhafazakâr: bitiş satırı _FN_MAX_LINES içinde bulunamazsa blok silinmez.
+    """
+    lines, out, removed, i = text.split("\n"), [], 0, 0
+    while i < len(lines):
+        if _FN_START.match(lines[i]):
+            end = next((j for j in range(i, min(i + _FN_MAX_LINES, len(lines)))
+                        if _FN_END.search(lines[j].strip())), None)
+            if end is not None:
+                removed += 1
+                i = end + 1
+                continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out), removed
+
+
 @dataclass
 class Chunk:
     id: str
@@ -70,7 +97,10 @@ def _split_long(text: str, max_chars: int, overlap: int) -> list[str]:
     return parts
 
 
-def chunk_by_madde(text: str, source: str, max_chars: int = 1500, overlap: int = 200) -> list[Chunk]:
+def chunk_by_madde(text: str, source: str, max_chars: int = 1500, overlap: int = 200,
+                   strip_notes: bool = False) -> list[Chunk]:
+    if strip_notes:
+        text, _ = strip_footnotes(text)
     text = clean(text)
     matches = list(_MADDE_RE.finditer(text))
     sections: list[tuple[str, str]] = []

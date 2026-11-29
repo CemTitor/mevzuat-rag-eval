@@ -15,3 +15,9 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def chunks_path_for(collection: str) -> str:
+    """Her Qdrant koleksiyonunun parçaları ayrı dosyada (BM25 aynı parçaları okusun).
+    İlk koleksiyon 'mevzuat' geriye uyumluluk için data/chunks.jsonl'da kalır."""
+    return settings.chunks_path if collection == "mevzuat" else f"data/chunks_{collection}.jsonl"

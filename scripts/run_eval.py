@@ -31,12 +31,7 @@ DEPTH = 20  # her sorguda kaç parça çekilir
 
 # ---------- retriever'lar: her gün yenisi eklenir, eskiler silinmez ----------
 
-def dense(question: str, n: int) -> list[dict]:
-    from scripts.search import dense_search
-    return [h.payload for h in dense_search(question, n)]
-
-
-RETRIEVERS = {"dense": dense}
+from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, bm25_f5, hybrid)
 
 
 # ---------- metrikler (saf fonksiyonlar, test edilir) ----------
@@ -87,7 +82,7 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
         f"# Rapor: {meta['name']}",
         "",
         f"- **Tarih:** {meta['date']}",
-        f"- **Retriever:** `{meta['retriever']}`",
+        f"- **Retriever:** `{meta['retriever']}`  |  **Koleksiyon:** `{meta.get('collection', 'mevzuat')}`",
         f"- **Soru seti:** {meta['n_questions']} soru (hash `{meta['golden_hash']}`)",
         f"- **Köken dağılımı:** {', '.join(f'{k}: {v}' for k, v in meta['origins'].items())}",
         f"- **Süre:** {meta['seconds']} s",
@@ -158,6 +153,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="ör. day1_dense")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
+    ap.add_argument("--collection", default="mevzuat",
+                    help="mevzuat (Gün 1, dipnotlu) veya mevzuat_clean (dipnotsuz)")
     a = ap.parse_args()
 
     raw = GOLDEN.read_bytes()
@@ -168,7 +165,7 @@ def main() -> None:
     for q in golden:
         row = {k: q[k] for k in ("id", "category", "question", "expected", "origin")}
         if q["category"] != "cevapsiz":
-            hits = retrieve(q["question"], DEPTH)
+            hits = retrieve(q["question"], DEPTH, a.collection)
             row.update(score_question(q["expected"], article_ranking(hits)))
             row["top5"] = [{"source": h["source"], "madde": h["madde"]} for h in hits[:5]]
         rows.append(row)
@@ -177,7 +174,7 @@ def main() -> None:
     for q in golden:
         origins[q["origin"]] += 1
     meta = {
-        "name": a.name, "date": date.today().isoformat(), "retriever": a.retriever,
+        "name": a.name, "date": date.today().isoformat(), "retriever": a.retriever, "collection": a.collection,
         "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
         "origins": dict(origins), "n_unanswerable": sum(q["category"] == "cevapsiz" for q in golden),
         "seconds": round(time.time() - t0, 1),

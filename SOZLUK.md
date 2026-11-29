@@ -368,3 +368,26 @@ Hızlı deneme aracı: `uv run python -m scripts.search "soru" -k 5`. Çıktı s
 
 ### Test dosyası (`tests/test_text.py`)
 6 test: Türkçe küçük harf, tokenize, madde etiketleri, deterministik ID, tekrar eden etiketlerde benzersiz ID, uzun maddenin örtüşmeyle bölünmesi. Çalıştır: `uv run pytest`.
+
+---
+
+## 13. Gün 2 kavramları: dipnot temizliği, F5 kök kesme, hibrit neden kaybetti
+
+### Dipnot temizliği
+PDF'lerde sayfa altı dipnotları ("162 2/7/2018 tarihli ve 703 sayılı KHK ile ... değiştirilmiştir.") pypdf ile madde metninin arasına karışıyordu. `strip_footnotes` bunları **başlangıç** (satır başı: numara + tarih + "tarihli") ve **bitiş** (-mıştır./-miştir. ile biten satır) desenleriyle siler. Bitiş 8 satır içinde bulunamazsa blok silinmez (madde metnini yanlışlıkla silmemek için **muhafazakâr** tasarım). Sonuç: 657'nin %16'sı dipnottu, dipnotların ~%97'si yakalandı.
+
+**Neden ayrı koleksiyon (`mevzuat_clean`)?** Eski indeksin üzerine yazsaydık Gün 1 sonucu yeniden üretilemezdi. İki koleksiyon yan yana durunca tek değişkenin (dipnot) etkisi ölçülür. Buna **ablation** (bir parçayı çıkarıp/ekleyip etkisini ölçme) denir.
+
+### F5 kök kesme (Türkçe stemming)
+Türkçe sondan eklemeli: "kurul, kurulun, kurulca, kurulu" BM25 için dört ayrı kelime. **F5:** her kelimenin ilk 5 harfini al. Hepsi "kurul" olur. Kaba ama Türkçe bilgi erişiminde bilinen, ucuz ve etkili bir yöntem. Bizde BM25'in R@5'ini 0.64'ten 0.71'e çıkardı. Sınırı: kısa köklerde işe yaramaz ("üyeden" → "üyede", "üyesi" → "üyesi").
+
+### Hibrit arama neden kaybetti?
+RRF iki listeye **eşit** ağırlık verir. BM25 dense'ten çok zayıfsa (0.71 ile 0.97), BM25'in yanlış ama üst sıralardaki sonuçları birleştirilmiş listeye girip doğru sonucu aşağı iter. Hibrit genelde iyi sonuç verir, ama **ölçmeden varsayılmamalı**.
+
+### k07 örneği: BM25 neden yanıldı?
+Soru: "Kişisel Verileri Koruma Kurulu kaç üyeden oluşur?"
+- **M19** (yanlış, 1. sıra): Kısa (53 kelime), kurum adını birebir içeriyor ("Kişisel Verileri Koruma Kurumu") ve "oluşur" geçiyor ("Kurum, Kurul ve Başkanlıktan oluşur").
+- **M21** (doğru, 12. sıra): "Kurul, dokuz üyeden oluşur" cümlesi burada. Ama kurum adını tekrar etmiyor, sadece "Kurul" diyor. Ve uzun (216 kelime), BM25'in uzunluk düzeltmesi skorunu düşürüyor.
+
+### Mülakat cevabı: "Hibrit arama kullandın mı?"
+> "Denedim ve ölçtüm. Dense tek başına R@5 0.97 verdi, BM25 0.71, RRF ile hibrit 0.84. Yani hibrit bu veri setinde dense'ten kötüydü, çünkü eşit ağırlıklı RRF zayıf listenin hatalarını taşıdı. RRF ağırlığını ayarlayabilirdim ama 35 soruda bu test setine göre ayar olurdu, yapmadım. Varsayılanı dense bıraktım, sıradaki adım soruyu ve parçayı birlikte okuyan bir reranker."
