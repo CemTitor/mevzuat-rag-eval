@@ -7,7 +7,7 @@
 
 | Gün | Tema | Çıktı | İlandaki karşılığı | Durum |
 |---|---|---|---|---|
-| 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 23 soruluk eval taslağı | LLM, RAG, vektör DB | ✅ |
+| 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
 | 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2 | Prompt sürümleme, halüsinasyon, RAG retrieval eval | 🔄 |
 | 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail | MCP araç/agent mimarisi, TS/JS, SQL | ⬜ |
 | 4 | Ölçüm | Eval runner, kategori bazlı rapor, model karşılaştırması | Open-weight modeller, retrieval değerlendirme | ⬜ |
@@ -36,14 +36,17 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 - [x] Dense arama CLI (`scripts/search.py`)
 - [x] 6 birim test
 - [x] Eval: 23 taslak soru → elle gözden geçirme → `eval/golden.jsonl`
-- [x] İlk ölçüm: tek_madde R@5 1.00, kelime_kesin R@5 0.88 (sorular kolay, iyimser)
+- [x] İlk ölçüm (23 soru): tek_madde R@5 1.00, kelime_kesin R@5 0.88 (sorular kolay, iyimser)
+- [x] Eval 40 soruya çıkarıldı (+17: parafraz 7, cok_madde 5, cevapsız 5), eval runner ve kategori/köken bazlı rapor (`results/gun1_dense/rapor.md`)
+- [x] 40 soruluk ölçüm: TOPLAM R@5 0.97, R@10 1.00, MRR 0.93 (R@1 0.81; cok_madde R@1 en fazla 0.50)
 
-**Bulgular:** k07 doğru madde 10. sırada · PDF dipnotları parçaları kirletiyor.
+**Bulgular:** k07 doğru madde 10. sırada · PDF dipnotları parçaları kirletiyor · Dense arama beklenenden iyi, golden set fazla kolay olabilir (Gün 2'de zor soru eklemeyi düşün).
 
 ## Gün 2: Arama kalitesi + cevap üretimi 🔄
 
 | # | İş | Bitti sayılır |
 |---|---|---|
+| 2.0 | Golden sete birkaç **zor soru** ekle (dense'in zorlanacağı, kelime örtüşmesi düşük) | Skorlar iyimser mi, ölçüldü |
 | 2.1 | Dipnot temizliği (chunker) | 657 M102 ve 4734 M19 parçaları temiz, Recall değişimi ölçüldü |
 | 2.2 | BM25 + dense + **RRF** hibrit arama | k07 ve k02'nin sırası öncesi/sonrası tabloda |
 | 2.3 | **bge-reranker-v2-m3** (top 20 → top 5) | Reranker'lı/reranker'sız Recall@5 ve MRR |
@@ -72,9 +75,9 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 
 | # | İş | Bitti sayılır |
 |---|---|---|
-| 4.1 | **Cem'in 17 sorusu** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru, `--check` temiz |
-| 4.2 | Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor |
-| 4.3 | `human` ve `llm_draft_reviewed` ayrı raporu | Sızıntı payı sayıyla görünüyor |
+| 4.1 | ✅ **17 ek soru** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru (Gün 1'de yapıldı) |
+| 4.2 | ✅ Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor (Gün 1'de yapıldı; Gün 2-4'te yeni retriever'larla çalıştırılacak) |
+| 4.3 | ✅ Köken bazlı rapor (`llm_draft_reviewed` / `claude_assisted_reviewed`) | Sızıntı payı sayıyla görünüyor (Gün 1'de yapıldı) |
 | 4.4 | Faithfulness (cevap sadakati) ölçümü | Prompt v1 / v2 tablosu |
 | 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 · Gemma | Doğruluk + hız tablosu |
 | 4.6 | Chunk boyutu deneyi (800 / 1500 / madde bütünü) | Seçimin sayısal gerekçesi |
@@ -116,8 +119,9 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 
 ## Cem'in elle yapacağı işler
 
-- [ ] **17 soru yaz** (parafraz 7, cok_madde 5, cevapsiz 5). `eval/golden.jsonl`'a `origin: "human"` ile ekle. Cevapsızlarda `expected: []` ve `answer_hint: "REDDETMELİ"`.
-- [ ] `uv run python -m scripts.review_eval --check` ile etiketleri doğrula
+- [x] **17 soru** (parafraz 7, cok_madde 5, cevapsiz 5) eklendi. Köken `claude_assisted_reviewed` olarak işlendi (soruları Claude yardımıyla yazdım, ben onayladım).
+- [x] `uv run python -m scripts.review_eval --check` ile etiketleri doğrula
+- [ ] Gün 2'de golden sete birkaç zor soru ekle (mevzuata bakarak, kelime örtüşmesi az olan)
 - [ ] Gün 5'te mülakat provasını sesli yap
 
 ## Mülakat öncesi kontrol listesi
