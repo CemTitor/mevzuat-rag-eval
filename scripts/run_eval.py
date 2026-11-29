@@ -65,11 +65,11 @@ def score_question(expected: list[dict], ranking: list[tuple[str, str]]) -> dict
     }
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(rows: list[dict], key: str = "category") -> dict:
     groups: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         if r["category"] != "cevapsiz":
-            groups[r["category"]].append(r)
+            groups[r[key]].append(r)
             groups["TOPLAM"].append(r)
     out = {}
     for cat, rs in groups.items():
@@ -106,13 +106,30 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
         L += ["", f"Cevapsız {meta['n_unanswerable']} soru arama metriğine katılmadı "
                   "(doğru davranış reddetmek, cevap üretimi gelince ölçülecek)."]
 
-    weak = [r for r in rows if r["category"] != "cevapsiz" and (r["first_rank"] or 99) > 1]
-    L += ["", "## Doğru madde 1. sırada olmayan sorular", ""]
+    by_origin = summarize(rows, key="origin")
+    L += ["", "## Köken bazlı (sızıntı payı)", "",
+          "Soruyu kim yazdı? LLM maddeye bakarak yazdıysa maddenin kelimelerini kullanır ve arama kolaylaşır.", "",
+          "| Köken | n | Recall@1 | Recall@5 | MRR |", "|---|---|---|---|---|"]
+    for o, s in by_origin.items():
+        if o != "TOPLAM":
+            L.append(f"| {o} | {s['n']} | {s['recall@1']:.2f} | {s['recall@5']:.2f} | {s['mrr']:.2f} |")
+
+    if "cok_madde" in summary:
+        L += ["", "Not: cok_madde'de iki madde aynı anda 1. sırada olamaz, bu yüzden Recall@1 en fazla 0.50 olur "
+                  "ve TOPLAM Recall@1'i aşağı çeker. Günler arası karşılaştırmada Recall@5 ve MRR'a bak."]
+
+    # İdeal sıralama: n beklenen madde ilk n sırayı kaplar. Bundan sapanlar listelenir.
+    def worst(r):
+        return 99 if None in r["ranks"] else max(r["ranks"])
+    weak = [r for r in rows if r["category"] != "cevapsiz" and worst(r) > len(r["expected"])]
+    L += ["", "## İdeal sırada gelmeyen sorular", "",
+          "Tek maddeli soruda doğru madde 1. sırada değilse, çok maddeli soruda beklenen maddeler ilk sıraları "
+          "kaplamıyorsa burada listelenir.", ""]
     if weak:
-        L += ["| id | Kategori | Soru | Beklenen | Sıra | 1. sıradaki |", "|---|---|---|---|---|---|"]
-        for r in sorted(weak, key=lambda r: -(r["first_rank"] or 99)):
+        L += ["| id | Kategori | Soru | Beklenen | Sıra(lar) | 1. sıradaki |", "|---|---|---|---|---|---|"]
+        for r in sorted(weak, key=lambda r: -worst(r)):
             exp = ", ".join(f"{e['source'].split('_')[0]} {e['madde']}" for e in r["expected"])
-            rank = r["first_rank"] or f">{DEPTH} (yok)"
+            rank = ", ".join(str(x) if x else f">{DEPTH}" for x in r["ranks"])
             top = r["top5"][0]
             L.append(f"| {r['id']} | {r['category']} | {r['question']} | {exp} | {rank} | "
                      f"{top['source'].split('_')[0]} {top['madde']} |")
@@ -169,7 +186,8 @@ def main() -> None:
 
     out = RESULTS / a.name
     out.mkdir(parents=True, exist_ok=True)
-    (out / "metrics.json").write_text(json.dumps({"meta": meta, "summary": summary}, ensure_ascii=False, indent=2),
+    metrics = {"meta": meta, "summary": summary, "by_origin": summarize(rows, key="origin")}
+    (out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2),
                                       encoding="utf-8")
     (out / "per_question.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                                             encoding="utf-8")

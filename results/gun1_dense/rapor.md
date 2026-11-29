@@ -2,9 +2,9 @@
 
 - **Tarih:** 2026-11-29
 - **Retriever:** `dense`
-- **Soru seti:** 23 soru (hash `5ef30cdef9`)
-- **Köken dağılımı:** llm_draft_reviewed: 23
-- **Süre:** 2.5 s
+- **Soru seti:** 40 soru (hash `c7866ff604`)
+- **Köken dağılımı:** llm_draft_reviewed: 23, claude_assisted_reviewed: 17
+- **Süre:** 2.3 s
 
 ## Arama kalitesi (kategori bazlı)
 
@@ -12,15 +12,35 @@
 |---|---|---|---|---|---|---|
 | tek_madde | 15 | 0.93 | 1.00 | 1.00 | 1.00 | 0.97 |
 | kelime_kesin | 8 | 0.75 | 0.88 | 0.88 | 1.00 | 0.82 |
-| **TOPLAM** | 23 | 0.87 | 0.96 | 0.96 | 1.00 | 0.92 |
+| parafraz | 7 | 0.86 | 1.00 | 1.00 | 1.00 | 0.93 |
+| cok_madde | 5 | 0.50 | 0.80 | 1.00 | 1.00 | 1.00 |
+| **TOPLAM** | 35 | 0.81 | 0.94 | 0.97 | 1.00 | 0.93 |
 
-## Doğru madde 1. sırada olmayan sorular
+Cevapsız 5 soru arama metriğine katılmadı (doğru davranış reddetmek, cevap üretimi gelince ölçülecek).
 
-| id | Kategori | Soru | Beklenen | Sıra | 1. sıradaki |
+## Köken bazlı (sızıntı payı)
+
+Soruyu kim yazdı? LLM maddeye bakarak yazdıysa maddenin kelimelerini kullanır ve arama kolaylaşır.
+
+| Köken | n | Recall@1 | Recall@5 | MRR |
+|---|---|---|---|---|
+| llm_draft_reviewed | 23 | 0.87 | 0.96 | 0.92 |
+| claude_assisted_reviewed | 12 | 0.71 | 1.00 | 0.96 |
+
+Not: cok_madde'de iki madde aynı anda 1. sırada olamaz, bu yüzden Recall@1 en fazla 0.50 olur ve TOPLAM Recall@1'i aşağı çeker. Günler arası karşılaştırmada Recall@5 ve MRR'a bak.
+
+## İdeal sırada gelmeyen sorular
+
+Tek maddeli soruda doğru madde 1. sırada değilse, çok maddeli soruda beklenen maddeler ilk sıraları kaplamıyorsa burada listelenir.
+
+| id | Kategori | Soru | Beklenen | Sıra(lar) | 1. sıradaki |
 |---|---|---|---|---|---|
 | k07 | kelime_kesin | Kişisel Verileri Koruma Kurulu kaç üyeden oluşur? | 6698 MADDE 21 | 10 | 6698 MADDE 33 |
+| c01 | cok_madde | Bilgi edinme başvurusuna kurum ne kadar sürede cevap vermeli, cevap olumsuzsa vatandaş ne kadar sürede itiraz edebilir? | 4982 MADDE 11, 4982 MADDE 13 | 5, 1 | 4982 MADDE 13 |
+| c02 | cok_madde | Hakkımdaki bilgiler için şirkete başvurdum ama cevap vermediler; ne kadar beklemeliyim ve sonra nereye şikâyet edebilirim? | 6698 MADDE 13, 6698 MADDE 14 | 4, 1 | 6698 MADDE 14 |
 | t09 | tek_madde | Bilgi edinme başvurusu kaç iş günü içinde cevaplanır? | 4982 MADDE 11 | 2 | 4982 MADDE 13 |
 | k02 | kelime_kesin | Doğrudan temin usulüne hangi hallerde başvurulabilir? | 4734 MADDE 22 | 2 | 4734 MADDE 4 |
+| p05 | parafraz | Bir öğretmen veya memur bir partiye kayıt olabilir mi? | 657 MADDE 7 | 2 | 657 MADDE 89 |
 
 ## Cevap kalitesi
 

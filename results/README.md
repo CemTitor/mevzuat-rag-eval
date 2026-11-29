@@ -26,7 +26,9 @@ Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 
 | Gün | Çalıştırma | Ne eklendi | Soru / hash | R@1 | R@5 | MRR | tek_madde R@5 | kelime_kesin R@5 | parafraz R@5 | cok_madde R@5 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `gun1_dense` | Madde bazlı chunk + bge-m3 dense | 23 / `5ef30cdef9` | 0.87 | 0.96 | 0.92 | 1.00 | 0.88 | — | — |
+| 1 | `gun1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
+
+İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/gun1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
 
 ### Cevap kalitesi (Gün 2'den itibaren)
 
@@ -39,4 +41,6 @@ Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 - **R@5 (Recall@5):** Doğru madde ilk 5 maddede mi? LLM sadece ilk 5'i göreceği için en önemli sayı.
 - **MRR:** Doğru madde ne kadar üstte (1. sıra = 1, 2. sıra = 0.5, ...).
 - **Kategori sütunları:** Toplam sayı iyileşirken bir kategori kötüleşebilir. Hangi tekniğin hangi soru türüne yaradığını buradan görürüz (ör. BM25'in kelime_kesin'e, dense'in parafraz'a).
-- Gün 1 sayıları **iyimser**: 23 sorunun hepsi LLM taslağı, maddenin kelimelerini kullanıyor. 40 soruya tamamlanınca `gun1_dense` yeniden çalıştırılacak.
+- **R@1 tuzağı:** cok_madde sorularında iki madde aynı anda 1. sırada olamaz, R@1 en fazla 0.50 olur. TOPLAM R@1 bu yüzden düşük görünür, karşılaştırmada R@5 ve MRR'a bak.
+- **Köken:** 23 soru `llm_draft_reviewed`, 17 soru `claude_assisted_reviewed`. Her rapor iki grubu ayrı gösterir (sızıntı payı).
+- Cevapsız 5 soru arama metriğine katılmaz, cevap üretimi gelince "doğru ret" olarak ölçülecek.

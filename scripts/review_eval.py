@@ -6,7 +6,8 @@
 Her soru için gerçek madde metni gösterilir. Karar senin:
   a = onayla   e = soruyu yeniden yaz   m = madde etiketini değiştir
   r = reddet   s = atla   q = çık
-Onaylanan satır golden.jsonl'a origin="llm_draft_reviewed" olarak yazılır.
+Onaylanan satır golden.jsonl'a origin="<taslak kökeni>_reviewed" olarak yazılır
+(llm_draft -> llm_draft_reviewed, claude_assisted -> claude_assisted_reviewed).
 """
 from __future__ import annotations
 
@@ -52,23 +53,26 @@ def review() -> None:
     for r in draft:
         if r["status"] != "pending_review" or r["id"] in done:
             continue
-        e = r["expected"][0]
         print("\n" + "=" * 78)
         print(f"{r['id']} [{r['category']}]  SORU: {r['question']}")
-        print(f"Etiket: {e['source']} {e['madde']}")
+        print(f"Etiket: {', '.join(f'{e['source']} {e['madde']}' for e in r['expected']) or '(yok: cevapsız soru)'}")
         print(f"İpucu : {r['answer_hint']}")
-        print("-" * 78)
-        print(article_text(chunks, e["source"], e["madde"]))
+        for e in r["expected"]:
+            print("-" * 78)
+            print(f"[{e['source']} {e['madde']}]")
+            print(article_text(chunks, e["source"], e["madde"]))
         while True:
             k = input("\n[a]onayla [e]soruyu düzenle [m]adde değiştir [r]eddet [s]atla [q]çık > ").strip().lower()
             if k == "e":
                 r["question"] = input("Yeni soru: ").strip() or r["question"]
             elif k == "m":
-                r["expected"] = [{"source": e["source"], "madde": input("Yeni madde (ör. MADDE 21): ").strip().upper()}]
-                e = r["expected"][0]
-                print(article_text(chunks, e["source"], e["madde"]))
+                src = r["expected"][0]["source"] if r["expected"] else input("Kaynak (ör. 4734_kamu_ihale_kanunu): ").strip()
+                maddeler = input("Yeni madde(ler), virgülle (ör. MADDE 21, MADDE 22): ").strip().upper()
+                r["expected"] = [{"source": src, "madde": m.strip()} for m in maddeler.split(",") if m.strip()]
+                for e in r["expected"]:
+                    print(f"[{e['source']} {e['madde']}]\n{article_text(chunks, e['source'], e['madde'])}")
             elif k == "a":
-                golden.append({**r, "origin": "llm_draft_reviewed", "status": "approved"})
+                golden.append({**r, "origin": f"{r.get('origin', 'llm_draft')}_reviewed", "status": "approved"})
                 r["status"] = "approved"
                 break
             elif k == "r":
