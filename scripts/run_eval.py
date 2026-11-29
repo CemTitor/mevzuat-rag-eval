@@ -1,0 +1,188 @@
+"""Golden set üzerinde arama kalitesini ölçer ve results/<ad>/ altına rapor yazar.
+
+  uv run python -m scripts.run_eval --name gun1_dense --retriever dense
+
+Çıktılar:
+  results/<ad>/metrics.json        özet sayılar (karşılaştırma tablosu için)
+  results/<ad>/per_question.jsonl  her sorunun sırası ve ilk 5 sonucu
+  results/<ad>/rapor.md            okunabilir rapor + senin notların için boş bölüm
+
+Ölçüm kuralları:
+  - Bir soru "bulundu" sayılır: beklenen (kaynak, madde) ilk k parçanın içindeyse.
+  - Sıra madde bazındadır: aynı maddenin ikinci parçası sırayı ilerletmez.
+  - cok_madde: Recall@k = beklenen maddelerin kaçta kaçı ilk k'da.
+  - cevapsiz: arama metriği yoktur (doğru davranış reddetmek); cevap üretimi gelince ölçülür.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+GOLDEN = Path("eval/golden.jsonl")
+RESULTS = Path("results")
+KS = (1, 3, 5, 10)
+DEPTH = 20  # her sorguda kaç parça çekilir
+
+
+# ---------- retriever'lar: her gün yenisi eklenir, eskiler silinmez ----------
+
+def dense(question: str, n: int) -> list[dict]:
+    from scripts.search import dense_search
+    return [h.payload for h in dense_search(question, n)]
+
+
+RETRIEVERS = {"dense": dense}
+
+
+# ---------- metrikler (saf fonksiyonlar, test edilir) ----------
+
+def article_ranking(hits: list[dict]) -> list[tuple[str, str]]:
+    """Parça listesini tekrar etmeyen madde listesine çevirir (sıra korunur)."""
+    seen, out = set(), []
+    for h in hits:
+        key = (h["source"], h["madde"])
+        if key not in seen:
+            seen.add(key)
+            out.append(key)
+    return out
+
+
+def score_question(expected: list[dict], ranking: list[tuple[str, str]]) -> dict:
+    exp = [(e["source"], e["madde"]) for e in expected]
+    ranks = [ranking.index(e) + 1 if e in ranking else None for e in exp]
+    found = [r for r in ranks if r is not None]
+    first = min(found) if found else None
+    return {
+        "ranks": ranks,
+        "first_rank": first,
+        "rr": 1 / first if first else 0.0,
+        **{f"recall@{k}": sum(1 for r in found if r <= k) / len(exp) for k in KS},
+    }
+
+
+def summarize(rows: list[dict]) -> dict:
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        if r["category"] != "cevapsiz":
+            groups[r["category"]].append(r)
+            groups["TOPLAM"].append(r)
+    out = {}
+    for cat, rs in groups.items():
+        out[cat] = {"n": len(rs), "mrr": round(sum(r["rr"] for r in rs) / len(rs), 3)}
+        for k in KS:
+            out[cat][f"recall@{k}"] = round(sum(r[f"recall@{k}"] for r in rs) / len(rs), 3)
+    return out
+
+
+# ---------- rapor ----------
+
+def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
+    cats = [c for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde") if c in summary] + ["TOPLAM"]
+    L = [
+        f"# Rapor: {meta['name']}",
+        "",
+        f"- **Tarih:** {meta['date']}",
+        f"- **Retriever:** `{meta['retriever']}`",
+        f"- **Soru seti:** {meta['n_questions']} soru (hash `{meta['golden_hash']}`)",
+        f"- **Köken dağılımı:** {', '.join(f'{k}: {v}' for k, v in meta['origins'].items())}",
+        f"- **Süre:** {meta['seconds']} s",
+        "",
+        "## Arama kalitesi (kategori bazlı)",
+        "",
+        "| Kategori | n | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for c in cats:
+        s = summary[c]
+        name = f"**{c}**" if c == "TOPLAM" else c
+        L.append(f"| {name} | {s['n']} | {s['recall@1']:.2f} | {s['recall@3']:.2f} | "
+                 f"{s['recall@5']:.2f} | {s['recall@10']:.2f} | {s['mrr']:.2f} |")
+    if meta["n_unanswerable"]:
+        L += ["", f"Cevapsız {meta['n_unanswerable']} soru arama metriğine katılmadı "
+                  "(doğru davranış reddetmek, cevap üretimi gelince ölçülecek)."]
+
+    weak = [r for r in rows if r["category"] != "cevapsiz" and (r["first_rank"] or 99) > 1]
+    L += ["", "## Doğru madde 1. sırada olmayan sorular", ""]
+    if weak:
+        L += ["| id | Kategori | Soru | Beklenen | Sıra | 1. sıradaki |", "|---|---|---|---|---|---|"]
+        for r in sorted(weak, key=lambda r: -(r["first_rank"] or 99)):
+            exp = ", ".join(f"{e['source'].split('_')[0]} {e['madde']}" for e in r["expected"])
+            rank = r["first_rank"] or f">{DEPTH} (yok)"
+            top = r["top5"][0]
+            L.append(f"| {r['id']} | {r['category']} | {r['question']} | {exp} | {rank} | "
+                     f"{top['source'].split('_')[0]} {top['madde']} |")
+    else:
+        L.append("Hepsi 1. sırada.")
+
+    L += [
+        "",
+        "## Cevap kalitesi",
+        "",
+        "Henüz ölçülmüyor (LLM cevap üretimi Gün 2'de gelecek). Gelince: doğru cevap oranı, "
+        "doğru ret oranı, citation geçerliliği.",
+        "",
+        "## Notlarım (Cem dolduracak)",
+        "",
+        "- Bugün ne eklendi:",
+        "- Neyi iyileştirdi / neyi bozdu:",
+        "- Dikkat çeken soru:",
+        "- Yarın denenecek:",
+        "",
+    ]
+    return "\n".join(L)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", required=True, help="ör. gun1_dense")
+    ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
+    a = ap.parse_args()
+
+    raw = GOLDEN.read_bytes()
+    golden = [json.loads(l) for l in raw.decode("utf-8").splitlines() if l.strip()]
+    retrieve = RETRIEVERS[a.retriever]
+
+    t0, rows = time.time(), []
+    for q in golden:
+        row = {k: q[k] for k in ("id", "category", "question", "expected", "origin")}
+        if q["category"] != "cevapsiz":
+            hits = retrieve(q["question"], DEPTH)
+            row.update(score_question(q["expected"], article_ranking(hits)))
+            row["top5"] = [{"source": h["source"], "madde": h["madde"]} for h in hits[:5]]
+        rows.append(row)
+
+    origins: dict[str, int] = defaultdict(int)
+    for q in golden:
+        origins[q["origin"]] += 1
+    meta = {
+        "name": a.name, "date": date.today().isoformat(), "retriever": a.retriever,
+        "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
+        "origins": dict(origins), "n_unanswerable": sum(q["category"] == "cevapsiz" for q in golden),
+        "seconds": round(time.time() - t0, 1),
+    }
+    summary = summarize(rows)
+
+    out = RESULTS / a.name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "metrics.json").write_text(json.dumps({"meta": meta, "summary": summary}, ensure_ascii=False, indent=2),
+                                      encoding="utf-8")
+    (out / "per_question.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                                            encoding="utf-8")
+    report = out / "rapor.md"
+    if report.exists():  # elle yazılmış notları ezme
+        report = out / "rapor.yeni.md"
+        print(f"rapor.md zaten var, notların korunsun diye {report} yazıldı")
+    report.write_text(render_report(meta, summary, rows), encoding="utf-8")
+
+    t = summary["TOPLAM"]
+    print(f"{a.name}: R@1={t['recall@1']:.2f} R@5={t['recall@5']:.2f} MRR={t['mrr']:.2f} "
+          f"({meta['n_questions']} soru, hash {meta['golden_hash']}) -> {out}/")
+
+
+if __name__ == "__main__":
+    main()
