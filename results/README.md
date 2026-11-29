@@ -5,7 +5,7 @@ Her gün sonunda aynı soru setiyle ölçüm yapılır ve buraya bir satır ekle
 ## Nasıl çalıştırılır
 
 ```bash
-uv run python -m scripts.run_eval --name gun1_dense --retriever dense
+uv run python -m scripts.run_eval --name day1_dense --retriever dense
 ```
 
 Her çalıştırma `results/<ad>/` altına üç dosya yazar:
@@ -34,9 +34,9 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 | Gün | Çalıştırma | Ne eklendi | Soru / hash | R@1 | R@5 | MRR | tek_madde R@5 | kelime_kesin R@5 | parafraz R@5 | cok_madde R@5 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `gun1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
+| 1 | `day1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
 
-İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/gun1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
+İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/day1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
 
 ### Cevap kalitesi (Gün 2'den itibaren)
 

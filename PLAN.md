@@ -37,7 +37,7 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 - [x] 6 birim test
 - [x] Eval: 23 taslak soru → elle gözden geçirme → `eval/golden.jsonl`
 - [x] İlk ölçüm (23 soru): tek_madde R@5 1.00, kelime_kesin R@5 0.88 (sorular kolay, iyimser)
-- [x] Eval 40 soruya çıkarıldı (+17: parafraz 7, cok_madde 5, cevapsız 5), eval runner ve kategori/köken bazlı rapor (`results/gun1_dense/rapor.md`)
+- [x] Eval 40 soruya çıkarıldı (+17: parafraz 7, cok_madde 5, cevapsız 5), eval runner ve kategori/köken bazlı rapor (`results/day1_dense/rapor.md`)
 - [x] 40 soruluk ölçüm: TOPLAM R@5 0.97, R@10 1.00, MRR 0.93 (R@1 0.81; cok_madde R@1 en fazla 0.50)
 
 **Bulgular:** k07 doğru madde 10. sırada · PDF dipnotları parçaları kirletiyor · Dense arama beklenenden iyi, golden set fazla kolay olabilir (Gün 2'de zor soru eklemeyi düşün).

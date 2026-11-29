@@ -1,4 +1,4 @@
-# Rapor: gun1_dense
+# Rapor: day1_dense
 
 - **Tarih:** 2026-11-29
 - **Retriever:** `dense`

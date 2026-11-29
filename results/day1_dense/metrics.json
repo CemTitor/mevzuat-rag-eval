@@ -1,6 +1,6 @@
 {
   "meta": {
-    "name": "gun1_dense",
+    "name": "day1_dense",
     "date": "2026-11-29",
     "retriever": "dense",
     "n_questions": 40,

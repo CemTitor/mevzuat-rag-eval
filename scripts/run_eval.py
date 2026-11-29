@@ -1,6 +1,6 @@
 """Golden set üzerinde arama kalitesini ölçer ve results/<ad>/ altına rapor yazar.
 
-  uv run python -m scripts.run_eval --name gun1_dense --retriever dense
+  uv run python -m scripts.run_eval --name day1_dense --retriever dense
 
 Çıktılar:
   results/<ad>/metrics.json        özet sayılar (karşılaştırma tablosu için)
@@ -156,7 +156,7 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True, help="ör. gun1_dense")
+    ap.add_argument("--name", required=True, help="ör. day1_dense")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     a = ap.parse_args()
 
