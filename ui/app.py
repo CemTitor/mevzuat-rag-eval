@@ -1,0 +1,243 @@
+"""Mevzuat Asistanı arayüzü.
+
+  uv run --group ui streamlit run ui/app.py
+
+Sekmeler: Arama, Eval sonuçları, Karşılaştırma, Soru seti.
+Veriyi results/ ve eval/ altındaki dosyalardan okur; yeni mantık içermez, scripts/ ile aynı
+fonksiyonları kullanır.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # Streamlit sadece ui/ klasörünü yola ekler; scripts ve app import edilebilsin
+os.chdir(ROOT)                 # .env ve data/ yolları göreli, nereden başlatılırsa başlatılsın çalışsın
+RESULTS = ROOT / "results"
+GOLDEN = ROOT / "eval" / "golden.jsonl"
+CHUNKS = ROOT / "data" / "chunks.jsonl"
+
+st.set_page_config(page_title="Mevzuat Asistanı", page_icon="⚖️", layout="wide")
+
+
+# ---------- veri yükleme ----------
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def list_runs() -> list[str]:
+    return sorted(p.parent.name for p in RESULTS.glob("*/metrics.json"))
+
+
+@st.cache_data
+def load_run(name: str, mtime: float) -> tuple[dict, list[dict]]:  # mtime: dosya değişince cache düşsün
+    d = RESULTS / name
+    return json.loads((d / "metrics.json").read_text(encoding="utf-8")), read_jsonl(d / "per_question.jsonl")
+
+
+def run_mtime(name: str) -> float:
+    return (RESULTS / name / "metrics.json").stat().st_mtime
+
+
+@st.cache_data
+def load_chunk_texts() -> dict[tuple[str, str], str]:
+    """(kaynak, madde) -> madde metni. Parçalar birleştirilir."""
+    out: dict[tuple[str, str], list[tuple[int, str]]] = {}
+    for c in read_jsonl(CHUNKS):
+        out.setdefault((c["source"], c["madde"]), []).append((c.get("part", 0), c["text"]))
+    return {k: "\n".join(t for _, t in sorted(v)) for k, v in out.items()}
+
+
+def short(source: str, madde: str) -> str:
+    return f"{source.split('_')[0]} {madde}"
+
+
+# ---------- sekme 1: arama ----------
+
+def tab_search() -> None:
+    st.subheader("Arama")
+    c1, c2 = st.columns([5, 1])
+    q = c1.text_input("Soru", placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
+    k = c2.number_input("k", 1, 20, 5)
+    if not q:
+        return
+    try:
+        from scripts.search import dense_search
+        with st.spinner("Aranıyor..."):
+            hits = dense_search(q, int(k))
+    except Exception as e:  # Qdrant/Ollama kapalıysa arayüz çökmesin
+        st.error(f"Arama başarısız: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`)")
+        return
+    for i, h in enumerate(hits, 1):
+        p = h.payload
+        with st.expander(f"{i}. {short(p['source'], p['madde'])}  ·  skor {h.score:.3f}", expanded=i <= 2):
+            st.caption(f"{p['source']} · parça {p.get('part', 0)}")
+            st.text(p["text"])
+
+
+# ---------- sekme 2: eval sonuçları ----------
+
+def tab_results() -> None:
+    st.subheader("Eval sonuçları")
+    runs = list_runs()
+    if not runs:
+        st.info("Henüz sonuç yok. Aşağıdan bir eval çalıştır.")
+    else:
+        name = st.selectbox("Çalıştırma", runs, index=len(runs) - 1)
+        metrics, rows = load_run(name, run_mtime(name))
+        meta, summary = metrics["meta"], metrics["summary"]
+        st.caption(f"{meta['date']} · retriever `{meta['retriever']}` · {meta['n_questions']} soru · "
+                   f"hash `{meta['golden_hash']}` · {meta['seconds']} s")
+
+        t = summary["TOPLAM"]
+        m = st.columns(4)
+        m[0].metric("Recall@1", f"{t['recall@1']:.2f}")
+        m[1].metric("Recall@5", f"{t['recall@5']:.2f}")
+        m[2].metric("Recall@10", f"{t['recall@10']:.2f}")
+        m[3].metric("MRR", f"{t['mrr']:.2f}")
+
+        st.markdown("**Kategori bazlı**")
+        st.dataframe(pd.DataFrame(summary).T, width="stretch")
+
+        st.markdown("**Soru bazlı**")
+        df = pd.DataFrame(rows)
+        f1, f2, f3 = st.columns(3)
+        cats = f1.multiselect("Kategori", sorted(df["category"].unique()))
+        origins = f2.multiselect("Köken", sorted(df["origin"].unique()))
+        only_bad = f3.checkbox("Sadece 1. sırada olmayanlar", value=True)
+        view = df
+        if cats:
+            view = view[view["category"].isin(cats)]
+        if origins:
+            view = view[view["origin"].isin(origins)]
+        if only_bad:
+            view = view[view.apply(lambda r: r["category"] != "cevapsiz" and
+                                   (None in r["ranks"] or max(r["ranks"]) > len(r["expected"])), axis=1)]
+        st.caption(f"{len(view)} / {len(df)} soru")
+        for _, r in view.iterrows():
+            exp = ", ".join(short(e["source"], e["madde"]) for e in r["expected"])
+            if r["category"] == "cevapsiz":
+                label = f"⚪ {r['id']} · {r['question']}  (cevapsız)"
+            else:
+                ok = all(x == i + 1 for i, x in enumerate(sorted(x or 99 for x in r["ranks"])))
+                label = f"{'🟢' if ok else '🔴'} {r['id']} · {r['question']}  → sıra {r['ranks']}"
+            with st.expander(label):
+                st.markdown(f"**Kategori:** {r['category']} · **Köken:** {r['origin']}  \n**Beklenen:** {exp}")
+                if isinstance(r.get("top5"), list):
+                    st.markdown("**İlk 5:** " + " → ".join(short(h["source"], h["madde"]) for h in r["top5"]))
+                texts = load_chunk_texts()
+                for e in r["expected"]:
+                    body = texts.get((e["source"], e["madde"]))
+                    if body:
+                        with st.popover(f"Beklenen madde: {short(e['source'], e['madde'])}"):
+                            st.text(body[:3000])
+
+    st.divider()
+    st.markdown("**Yeni eval çalıştır**")
+    c1, c2, c3 = st.columns([3, 2, 1])
+    new_name = c1.text_input("Ad", placeholder="gun2_bm25")
+    retr = c2.selectbox("Retriever", _retrievers())
+    if c3.button("Çalıştır", disabled=not new_name, width="stretch"):
+        with st.spinner("Eval çalışıyor..."):
+            p = subprocess.run([sys.executable, "-m", "scripts.run_eval", "--name", new_name, "--retriever", retr],
+                               cwd=ROOT, capture_output=True, text=True)
+        (st.success if p.returncode == 0 else st.error)((p.stdout or p.stderr).strip())
+        if p.returncode == 0:
+            st.cache_data.clear()
+            st.rerun()
+
+
+def _retrievers() -> list[str]:
+    try:
+        from scripts.run_eval import RETRIEVERS
+        return list(RETRIEVERS)
+    except Exception:
+        return ["dense"]
+
+
+# ---------- sekme 3: karşılaştırma ----------
+
+def tab_compare() -> None:
+    st.subheader("Karşılaştırma")
+    runs = list_runs()
+    chosen = st.multiselect("Çalıştırmalar", runs, default=runs)
+    if not chosen:
+        return
+    data = {n: load_run(n, run_mtime(n))[0] for n in chosen}
+    hashes = {n: d["meta"]["golden_hash"] for n, d in data.items()}
+    if len(set(hashes.values())) > 1:
+        st.warning(f"Soru setleri farklı, karşılaştırma yanıltıcı olabilir: {hashes}")
+
+    rows = []
+    for n, d in data.items():
+        t = d["summary"]["TOPLAM"]
+        row = {"Çalıştırma": n, "Retriever": d["meta"]["retriever"], "Soru": d["meta"]["n_questions"],
+               "R@1": t["recall@1"], "R@5": t["recall@5"], "MRR": t["mrr"]}
+        for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde"):
+            row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
+        rows.append(row)
+    st.dataframe(pd.DataFrame(rows).set_index("Çalıştırma"), width="stretch")
+
+    if len(chosen) >= 2:
+        st.markdown("**İki çalıştırma arasında farklı sonuç veren sorular**")
+        a, b = st.columns(2)
+        ra = a.selectbox("A", chosen, index=0)
+        rb = b.selectbox("B", chosen, index=len(chosen) - 1)
+        qa = {r["id"]: r for r in load_run(ra, run_mtime(ra))[1]}
+        qb = {r["id"]: r for r in load_run(rb, run_mtime(rb))[1]}
+        diff = []
+        for qid in qa.keys() & qb.keys():
+            x, y = qa[qid], qb[qid]
+            if x["category"] == "cevapsiz" or x["ranks"] == y["ranks"]:
+                continue
+            diff.append({"id": qid, "soru": x["question"], "kategori": x["category"],
+                         f"{ra} sıra": str(x["ranks"]), f"{rb} sıra": str(y["ranks"])})
+        if diff:
+            st.dataframe(pd.DataFrame(diff).sort_values("id"), width="stretch", hide_index=True)
+        else:
+            st.success("Sıralamalar aynı.")
+
+
+# ---------- sekme 4: soru seti ----------
+
+def tab_golden() -> None:
+    st.subheader("Soru seti")
+    rows = read_jsonl(GOLDEN)
+    df = pd.DataFrame([{
+        "id": r["id"], "kategori": r["category"], "köken": r.get("origin"),
+        "soru": r["question"],
+        "beklenen": ", ".join(short(e["source"], e["madde"]) for e in r["expected"]),
+        "ipucu": r.get("answer_hint"),
+    } for r in rows])
+    c1, c2 = st.columns(2)
+    cats = c1.multiselect("Kategori ", sorted(df["kategori"].unique()))
+    text = c2.text_input("Ara", placeholder="soru veya ipucunda geçen kelime")
+    if cats:
+        df = df[df["kategori"].isin(cats)]
+    if text:
+        mask = df["soru"].str.contains(text, case=False, na=False) | df["ipucu"].str.contains(text, case=False, na=False)
+        df = df[mask]
+    st.caption(f"{len(df)} / {len(rows)} soru · düzenleme için `eval/golden.jsonl` (hash değişir, eski çalıştırmalar yeniden koşulmalı)")
+    st.dataframe(df, width="stretch", hide_index=True)
+
+
+st.title("⚖️ Mevzuat Asistanı")
+t1, t2, t3, t4 = st.tabs(["Arama", "Eval sonuçları", "Karşılaştırma", "Soru seti"])
+with t1:
+    tab_search()
+with t2:
+    tab_results()
+with t3:
+    tab_compare()
+with t4:
+    tab_golden()

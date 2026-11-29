@@ -18,6 +18,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8.3"]
+ui = [
+    "pandas>=3.1.1",
+    "streamlit>=1.67.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

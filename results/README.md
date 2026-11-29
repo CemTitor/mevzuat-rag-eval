@@ -18,6 +18,14 @@ Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 
 `rapor.md` zaten varsa üzerine yazılmaz, notların korunur ve yeni çıktı `rapor.yeni.md` olur.
 
+## Arayüzden görmek
+
+```bash
+uv run --group ui streamlit run ui/app.py
+```
+
+Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve eval çalıştırmak için. Aynı dosyaları okur, yeni bir veri üretmez. Qdrant ve Ollama kapalıysa sadece Arama sekmesi hata verir, diğer sekmeler çalışır.
+
 ## Karşılaştırma tablosu
 
 **Kural:** Satırları sadece **aynı soru setiyle** (aynı hash) karşılaştır. Soru seti değişirse eski yapılandırmalar yeni setle tekrar çalıştırılır ve tablo yeniden kurulur.
