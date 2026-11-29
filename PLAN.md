@@ -79,8 +79,10 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 · Gemma | Doğruluk + hız tablosu |
 | 4.6 | Chunk boyutu deneyi (800 / 1500 / madde bütünü) | Seçimin sayısal gerekçesi |
 | 4.7 | CI kapısı: Recall düşerse build kırılır | GitHub Actions veya yerel betik |
+| 4.8 | **RAG'siz baz çizgisi:** aynı sorular (1) belgesiz, (2) 4982'nin tamamı bağlamda, (3) RAG ile | Üç yöntemin doğruluk, hız ve kaynak gösterme tablosu |
 
 **Mülakat cümlesi:** "Tek toplam sayıya değil kategori bazlı sayılara bakıyorum, kararlarımı bu tabloyla verdim."
+**"RAG şart mı?" sorusu için:** "Ben de merak ettim, RAG'siz üç yöntemi ölçtüm, sonuç şu tablo."
 
 ## Gün 5: Dağıtım ve hazırlık ⬜
 
