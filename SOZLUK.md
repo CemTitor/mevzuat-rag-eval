@@ -14,6 +14,8 @@ Bu dosya projede geçen kavramları ve kullanılan komut/dosyaları açıklar.
 9. [Sıra (rank), top-k ve neden farklı maddeler gelir](#9-sıra-rank-top-k-ve-neden-farklı-maddeler-gelir)
 10. [Eval seti: soru türleri, sızıntı, ilk ölçüm](#10-eval-seti-soru-türleri-sızıntı-ilk-ölçüm)
 11. [Kod notları: Türkçe büyük/küçük harf, review betiği, search betiği](#11-kod-notları)
+12. [Gün 2 kavramları: dipnot temizliği, F5 kök kesme, hibrit neden kaybetti](#12-gün-2-kavramları-dipnot-temizliği-f5-kök-kesme-hibrit-neden-kaybetti)
+13. [BASWE projeleriyle karşılaştırma ve teknoloji sözlüğü](#13-baswe-projeleriyle-karşılaştırma-ve-teknoloji-sözlüğü)
 
 ---
 
@@ -371,7 +373,7 @@ Hızlı deneme aracı: `uv run python -m scripts.search "soru" -k 5`. Çıktı s
 
 ---
 
-## 13. Gün 2 kavramları: dipnot temizliği, F5 kök kesme, hibrit neden kaybetti
+## 12. Gün 2 kavramları: dipnot temizliği, F5 kök kesme, hibrit neden kaybetti
 
 ### Dipnot temizliği
 PDF'lerde sayfa altı dipnotları ("162 2/7/2018 tarihli ve 703 sayılı KHK ile ... değiştirilmiştir.") pypdf ile madde metninin arasına karışıyordu. `strip_footnotes` bunları **başlangıç** (satır başı: numara + tarih + "tarihli") ve **bitiş** (-mıştır./-miştir. ile biten satır) desenleriyle siler. Bitiş 8 satır içinde bulunamazsa blok silinmez (madde metnini yanlışlıkla silmemek için **muhafazakâr** tasarım). Sonuç: 657'nin %16'sı dipnottu, dipnotların ~%97'si yakalandı.
@@ -391,3 +393,114 @@ Soru: "Kişisel Verileri Koruma Kurulu kaç üyeden oluşur?"
 
 ### Mülakat cevabı: "Hibrit arama kullandın mı?"
 > "Denedim ve ölçtüm. Dense tek başına R@5 0.97 verdi, BM25 0.71, RRF ile hibrit 0.84. Yani hibrit bu veri setinde dense'ten kötüydü, çünkü eşit ağırlıklı RRF zayıf listenin hatalarını taşıdı. RRF ağırlığını ayarlayabilirdim ama 35 soruda bu test setine göre ayar olurdu, yapmadım. Varsayılanı dense bıraktım, sıradaki adım soruyu ve parçayı birlikte okuyan bir reranker."
+
+---
+
+## 13. BASWE projeleriyle karşılaştırma ve teknoloji sözlüğü
+
+Kaynak: 27 AI project.
+
+### En çok benzeyen projeler
+1. **"RAG Pipeline with Hybrid Search Over Internal Docs"** (15'lik rehber, Proje 6): Neredeyse birebir aynı. Dense + BM25, RRF, reranker, citation doğrulama, "bilmiyorum" davranışı, elle yazılmış altın set (cevapsız ve çok adımlı sorular dahil), chunking karşılaştırması, FastAPI `/v1/ask`, Qdrant, Docker.
+2. **"Groundtruth"** (6'lık kısa rehber, Proje 04): Bizim eval tarafımız. Kategori bazlı Recall@k ve MRR, üç yapılandırma karşılaştırması (chunk, hibrit/dense, reranker), CI kapısı, "hâlâ başarısız olan sorular ve nedeni" analizi.
+
+**Fark:** Rehberlerdeki projeler OpenAI veya Claude API kullanıyor. Biz veri kurum dışına çıkmasın diye her şeyi kurum içinde, açık ağırlıklı modellerle (Qwen, bge-m3, Ollama) çalıştırıyoruz. MCP + TypeScript + Kubernetes'i birlikte kapsayan bir proje rehberlerde yok. En yakını 15'lik rehberdeki Proje 15 ("Custom + MCP" araç katmanı).
+
+### Bizde de olan yapılar
+| Bizdeki yapı | Durum | Rehberde nerede |
+|---|---|---|
+| Madde bazlı chunking | ✅ | Hybrid RAG ("yapı farkında bölme") |
+| Deterministik ID, idempotent ingest | ✅ | KG-RAG ("CREATE yerine MERGE") |
+| Qdrant + HNSW; ölçmeden üst katman kurmamak | ✅ | KG-RAG Faz 2 |
+| BM25 + RRF hibrit arama | ✅ | Hybrid RAG |
+| Kategori bazlı Recall@k / MRR | ✅ | Groundtruth |
+| Elle doğrulanmış altın set, cevapsız sorular | ✅ | Regression Detection, Hybrid RAG, Groundtruth |
+| "Altın seti LLM'e üretme" uyarısı | ✅ | Regression Detection |
+| Yapılandırma karşılaştırma + "işe yaramayanlar" bölümü | ✅ | Groundtruth, 6'lık rehber giriş sayfası |
+| Prompt'lar sürümlü YAML'da | ✅ | Regression Detection, Prompt Versioning |
+| Streamlit arayüz | ✅ | Çoğu proje |
+| Reranker (top 20 → top 5) | 🔜 | Hybrid RAG, Fieldnote |
+| Citation doğrulama | 🔜 | Hybrid RAG, KG-RAG Faz 4 |
+| FastAPI `/ask`, `/metrics` | 🔜 | Hybrid RAG, Research Assistant, Gateway |
+| Zehirli belge testi | 🔜 | Red-Team Harness, Doorman |
+| SQL aracı: sadece SELECT, salt-okunur kullanıcı | 🔜 | Text-to-SQL |
+| Model karşılaştırması | 🔜 | Cost Autopilot, Slotfill |
+| CI kapısı (Recall düşerse build kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
+
+### Teknoloji sözlüğü
+✅ projede var · 🔜 planda var · işaretsiz: kullanmıyoruz
+
+**Dil**
+- **Python** ✅: Yapay zekâ araçlarının standart dili.
+- **TypeScript** 🔜: Tipli JavaScript. MCP server için.
+- **Go**: Hızlı, eşzamanlılığı güçlü dil. Gateway/proxy servislerde tercih edilir.
+
+**LLM ve modeller**
+- **OpenAI API (GPT-4o, 4o-mini), Claude API (Sonnet, Haiku, Opus)**: Bulut LLM servisleri. Veri dışarı gittiği için kullanmıyoruz.
+- **Ollama** ✅: Açık modelleri yerelde tek komutla çalıştırır.
+- **vLLM** 🔜 (anlatım): Üretimde GPU üzerinde çok kullanıcıya hizmet veren LLM sunucusu.
+- **Llama 3 8B, Mistral 7B** 🔜: Açık ağırlıklı modeller. Gün 4'te Qwen ile karşılaştırma.
+- **LiteLLM**: Farklı LLM sağlayıcılarını tek API arkasında birleştirir.
+- **instructor**: LLM çıktısını Pydantic şemasına uymaya zorlar.
+
+**Embedding ve arama**
+- **text-embedding-3-small**: OpenAI embedding modeli. Bizdeki karşılığı **bge-m3** ✅.
+- **SigLIP / CLIP**: Görselleri vektöre çevirir (çok kipli RAG).
+- **Whisper**: Sesi yazıya çevirir.
+- **BM25 / rank_bm25** ✅: Anahtar kelime araması.
+- **RRF** ✅: İki sıralı listeyi sıralara bakarak birleştirir.
+- **Cross-encoder reranker** 🔜: Soruyu ve parçayı birlikte okuyup yeniden sıralar.
+- **LangChain text splitters**: Hazır parçalama araçları. Biz madde bazlı bölmeyi kendimiz yazdık.
+
+**Veritabanları**
+- **Qdrant** ✅: Vektör veritabanı.
+- **ChromaDB**: Dosya tabanlı, sunucu gerektirmeyen vektör veritabanı.
+- **pgvector**: PostgreSQL'e vektör araması ekleyen eklenti.
+- **Redis + RedisVL**: Bellek içi hızlı veri deposu. RedisVL ile vektör araması (önbellek için).
+- **Neo4j (Cypher)**: Graf veritabanı. Varlıklar ve ilişkiler üzerinden çok adımlı soru yanıtlar.
+- **SQLite / PostgreSQL / DuckDB** 🔜: İlişkisel veritabanları. `query_db` aracı için.
+- **ClickHouse**: Büyük log verisi için analitik veritabanı.
+- **SQLAlchemy**: Python'dan veritabanına bağlanma, şemayı otomatik okuma.
+- **sqlparse**: SQL'i çalıştırmadan önce çözümler. Guardrail için.
+
+**Ajanlar ve araçlar**
+- **LangGraph**: Ajan akışını durum makinesi olarak kurar (düğüm, kenar, döngü sınırı).
+- **MCP** 🔜: Modelin araçlara standart protokolle bağlanması.
+- **Tavily**: Ajanlar için web arama API'si.
+- **Pydantic** ✅: Veri tiplerini doğrular. Ajanlar arası "tipli devir" için.
+
+**Değerlendirme**
+- **RAGAS, DeepEval**: Hazır RAG metrikleri (faithfulness, relevance) ve CI entegrasyonu. Biz metrikleri kendimiz yazdık.
+- **lm-eval-harness**: Standart benchmark'larla model ölçer.
+- **LLM-as-judge**: Bir modelin başka bir modelin cevabını puanlaması.
+- **Cohen kappa, Spearman**: Hakem modelin insanla ne kadar uyuştuğunu ölçen istatistikler.
+- **scipy.stats**: A/B testinde anlamlılık testi (t-test).
+
+**Güvenlik**
+- **garak, PyRIT**: Hazır saldırı setleriyle otomatik red-team.
+- **OWASP LLM Top 10**: LLM uygulamalarının en yaygın 10 açığının listesi.
+
+**Fine-tuning**
+- **LoRA / QLoRA**: Modelin tamamı yerine küçük bir adaptör eğitir. QLoRA aynısını 4-bit sıkıştırılmış modelle yapar.
+- **HF PEFT, TRL, transformers, PyTorch**: Bunun standart kütüphaneleri.
+- **Unsloth, Axolotl**: Eğitimi hızlandıran/kolaylaştıran araçlar.
+- **W&B, MLflow**: Deney takibi (loss eğrileri, hiperparametreler).
+
+**Altyapı ve gözlemlenebilirlik**
+- **FastAPI** 🔜: Python REST API çatısı.
+- **Docker, docker-compose** ✅: Konteyner.
+- **Prometheus** 🔜: Metrik toplar. **Grafana**: Panoda gösterir.
+- **OpenTelemetry**: Her adımı "span" ile izleyen dağıtık izleme.
+- **Celery**: Arka plan görev kuyruğu. **Cron**: Zamanlanmış işler.
+- **Token bucket**: Hız sınırlama algoritması.
+- **Circuit breaker**: Bozulan sağlayıcıya istek göndermeyi geçici olarak keser.
+
+**Arayüz ve CI**
+- **Streamlit** ✅: Hızlı Python arayüzü. **React**: Web arayüzü kütüphanesi.
+- **GitHub Actions** 🔜: Her pull request'te eval'i otomatik çalıştırır.
+- **Slack webhooks**: Uyarıları Slack'e gönderir. **PyGithub**: Koddan PR/issue açar.
+
+**Belge işleme ve klasik ML**
+- **Tesseract, EasyOCR**: Taranmış belgeden yazı çıkarır (OCR).
+- **PyMuPDF**: PDF'ten metin çıkarır. Bizdeki karşılığı **pypdf** ✅.
+- **scikit-learn**: Klasik makine öğrenmesi. **HDBSCAN**: Benzer soruları gruplayan kümeleme.
