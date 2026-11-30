@@ -1,6 +1,7 @@
 """Mevzuat Asistanı arayüzü.
 
   uv run --group ui streamlit run ui/app.py
+  (reranker'lı arama/eval için: uv run --group ui --group rerank streamlit run ui/app.py)
 
 Sekmeler: Arama, Eval sonuçları, Karşılaştırma, Soru seti.
 Veriyi results/ ve eval/ altındaki dosyalardan okur; yeni mantık içermez, scripts/ ile aynı
@@ -12,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -66,21 +68,31 @@ def short(source: str, madde: str) -> str:
 
 def tab_search() -> None:
     st.subheader("Arama")
-    c1, c2 = st.columns([5, 1])
+    c1, c2, c3 = st.columns([5, 2, 1])
     q = c1.text_input("Soru", placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
-    k = c2.number_input("k", 1, 20, 5)
+    method = c2.selectbox("Yöntem", _retrievers(), help="dense: varsayılan · *_rerank: torch gerekir, "
+                          "ilk açılışta model yüklenir (~10 sn), sonra soru başına ~2 sn")
+    k = c3.number_input("k", 1, 20, 5)
     if not q:
         return
     try:
-        from scripts.search import dense_search
+        from app.config import settings
+        from app.retrieval import RETRIEVERS
+        t0 = time.time()
         with st.spinner("Aranıyor..."):
-            hits = dense_search(q, int(k))
-    except Exception as e:  # Qdrant/Ollama kapalıysa arayüz çökmesin
-        st.error(f"Arama başarısız: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`)")
+            if method == "dense":  # dense'te benzerlik skorunu da göster
+                from scripts.search import dense_search
+                hits = [(h.payload, h.score) for h in dense_search(q, int(k))]
+            else:
+                hits = [(p, None) for p in RETRIEVERS[method](q, int(k))]
+        st.caption(f"`{method}` · koleksiyon `{settings.collection}` · {time.time() - t0:.1f} sn")
+    except Exception as e:  # Qdrant/Ollama kapalıysa veya torch yoksa arayüz çökmesin
+        st.error(f"Arama başarısız: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`) "
+                 "Reranker için arayüzü `--group rerank` ile başlat.")
         return
-    for i, h in enumerate(hits, 1):
-        p = h.payload
-        with st.expander(f"{i}. {short(p['source'], p['madde'])}  ·  skor {h.score:.3f}", expanded=i <= 2):
+    for i, (p, score) in enumerate(hits, 1):
+        label = f"{i}. {short(p['source'], p['madde'])}" + (f"  ·  skor {score:.3f}" if score is not None else "")
+        with st.expander(label, expanded=i <= 2):
             st.caption(f"{p['source']} · parça {p.get('part', 0)}")
             st.text(p["text"])
 
@@ -96,7 +108,8 @@ def tab_results() -> None:
         name = st.selectbox("Çalıştırma", runs, index=len(runs) - 1)
         metrics, rows = load_run(name, run_mtime(name))
         meta, summary = metrics["meta"], metrics["summary"]
-        st.caption(f"{meta['date']} · retriever `{meta['retriever']}` · {meta['n_questions']} soru · "
+        st.caption(f"{meta['date']} · retriever `{meta['retriever']}` · "
+                   f"koleksiyon `{meta.get('collection', 'mevzuat')}` · {meta['n_questions']} soru · "
                    f"hash `{meta['golden_hash']}` · {meta['seconds']} s")
 
         t = summary["TOPLAM"]
@@ -147,9 +160,12 @@ def tab_results() -> None:
     c1, c2, c3 = st.columns([3, 2, 1])
     new_name = c1.text_input("Ad", placeholder="gun2_bm25")
     retr = c2.selectbox("Retriever", _retrievers())
+    from app.config import settings  # Arama sekmesiyle aynı koleksiyon (.env: COLLECTION)
+    st.caption(f"Koleksiyon: `{settings.collection}`")
     if c3.button("Çalıştır", disabled=not new_name, width="stretch"):
         with st.spinner("Eval çalışıyor..."):
-            p = subprocess.run([sys.executable, "-m", "scripts.run_eval", "--name", new_name, "--retriever", retr],
+            p = subprocess.run([sys.executable, "-m", "scripts.run_eval", "--name", new_name, "--retriever", retr,
+                                "--collection", settings.collection],
                                cwd=ROOT, capture_output=True, text=True)
         (st.success if p.returncode == 0 else st.error)((p.stdout or p.stderr).strip())
         if p.returncode == 0:
@@ -186,7 +202,13 @@ def tab_compare() -> None:
         for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde"):
             row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
         rows.append(row)
-    st.dataframe(pd.DataFrame(rows).set_index("Çalıştırma"), width="stretch")
+    df = pd.DataFrame(rows).set_index("Çalıştırma")
+    metric_cols = [c for c in df.columns if c not in ("Retriever", "Soru")]
+    st.dataframe(df.style.apply(_shade, subset=metric_cols)
+                 .format({c: _star_best(df[c].max()) for c in metric_cols}, na_rep="–"),
+                 width="stretch")
+    st.caption("Renk her sütunda ayrı: ★ ve parlak yeşil o sütunun en iyisi (eşitse hepsi), "
+               "diğerleri değere göre soluklaşır. Göreli renk: 0.97 ile 1.00 arasındaki küçük fark da belirgin görünebilir.")
 
     if len(chosen) >= 2:
         st.markdown("**İki çalıştırma arasında farklı sonuç veren sorular**")
@@ -206,6 +228,27 @@ def tab_compare() -> None:
             st.dataframe(pd.DataFrame(diff).sort_values("id"), width="stretch", hide_index=True)
         else:
             st.success("Sıralamalar aynı.")
+
+
+def _shade(col: pd.Series) -> list[str]:
+    """Sütun içinde göreli renk: en yüksek en koyu yeşil, aşama aşama açılır (matplotlib gerekmez)."""
+    lo, hi = col.min(), col.max()
+    out = []
+    for v in col:
+        if pd.isna(v):
+            out.append("")
+            continue
+        if v == hi:  # sütunun en iyisi: dolu parlak yeşil + koyu yazı
+            out.append("background-color: rgb(46, 204, 113); color: rgb(10, 30, 15); font-weight: 700")
+            continue
+        t = 0.0 if hi == lo else (v - lo) / (hi - lo)
+        out.append(f"background-color: rgba(34, 160, 90, {0.06 + 0.44 * t:.2f})")
+    return out
+
+
+def _star_best(best: float):
+    """Sütunun en iyi değerinin başına ★ koyar (renk görmeyen için de okunur)."""
+    return lambda v: f"★ {v:.2f}" if v == best else f"{v:.2f}"
 
 
 # ---------- sekme 4: soru seti ----------
