@@ -49,7 +49,7 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 2.0 | Golden sete birkaç **zor soru** ekle (dense'in zorlanacağı, kelime örtüşmesi düşük) | Skorlar iyimser mi, ölçüldü |
 | 2.1 ✅ | Dipnot temizliği (chunker) | 657 M102 ve 4734 M19 parçaları temiz, Recall değişimi ölçüldü. **Sonuç:** R@1 0.81 → 0.84 |
 | 2.2 ✅ | BM25 + dense + **RRF** hibrit arama | k07 ve k02'nin sırası öncesi/sonrası tabloda. **Sonuç:** hibrit dense'ten kötü (R@5 0.84 / 0.97), varsayılan dense kaldı |
-| 2.3 | **bge-reranker-v2-m3** (top 20 → top 5) | Reranker'lı/reranker'sız Recall@5 ve MRR |
+| 2.3 ✅ | **bge-reranker-v2-m3** (top 20 → top 5) | Reranker'lı/reranker'sız Recall@5 ve MRR. **Sonuç:** R@5 0.97 → 1.00 (k07 çözüldü) ama R@1 0.84 → 0.77, soru başına +2 sn. Varsayılan dense kaldı, cevap doğruluğuyla tekrar karşılaştırılacak |
 | 2.4 | Cevap üretimi (Qwen + `prompts/answer/v1.yaml`) | Soru → kaynaklı cevap |
 | 2.5 | **Citation doğrulama** | Uydurma `[7]` yakalanıyor, testi var |
 | 2.6 | "Bilmiyorum" davranışı | Cevapsız soru reddediliyor |

@@ -8,6 +8,12 @@ Her gün sonunda aynı soru setiyle ölçüm yapılır ve buraya bir satır ekle
 uv run python -m scripts.run_eval --name day1_dense --retriever dense
 ```
 
+Reranker'lı yöntemler (`dense_rerank`, `hybrid_rerank`) torch gerektirir, ayrı grupla çalıştırılır:
+
+```bash
+HF_HUB_OFFLINE=1 uv run --group rerank python -m scripts.run_eval --name day2_dense_rerank_clean --retriever dense_rerank --collection mevzuat_clean
+```
+
 Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 
 | Dosya | İçerik |
@@ -39,6 +45,8 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 | 2 | `day2_bm25_clean` | Sadece BM25 (karşılaştırma için) | 40 / `c7866ff604` | 0.39 | 0.64 | 0.54 | 0.93 | 0.62 | 0.29 | 0.30 |
 | 2 | `day2_bm25f5_clean` | BM25 + Türkçe 5 harf kök kesme | 40 / `c7866ff604` | 0.39 | 0.71 | 0.54 | 1.00 | 0.62 | 0.43 | 0.40 |
 | 2 | `day2_hybrid_clean` | dense + BM25-F5, RRF (k=60) | 40 / `c7866ff604` | 0.57 | 0.84 | 0.71 | 1.00 | 0.75 | 0.86 | 0.50 |
+| 2 | `day2_dense_rerank_clean` | dense top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | **1.00** | 0.91 | 1.00 | **1.00** | 1.00 | 1.00 |
+| 2 | `day2_hybrid_rerank_clean` | hibrit top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.76 | 0.97 | 0.88 | 1.00 | 1.00 | 1.00 | 0.80 |
 
 İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/day1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
 
@@ -50,6 +58,13 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 - **Hibrit (RRF) dense'ten kötü çıktı:** R@5 0.97 → 0.84. RRF iki listeye eşit ağırlık verir. Listelerden biri (BM25) çok daha zayıfsa iyi listeyi aşağı çeker. "Hibrit her zaman daha iyidir" varsayımı bu veri setinde tutmadı.
 - **k07 hâlâ çözülmedi:** BM25'te M19 1. sırada, çünkü kısa ve sorudaki kurum adını birebir içeriyor. Doğru madde M21 sadece "Kurul" diyor ve uzun olduğu için uzunluk cezası alıyor (BM25 12. sıra).
 - **Bilinçli olarak yapılmayan:** RRF ağırlığını ayarlamak. 35 soruda ağırlık ayarlamak test setine göre ayar (overfitting) olur. Sıradaki deneme reranker: soruyu ve parçayı birlikte okuduğu için k07 tipi soruları çözmesi beklenir.
+- **Reranker (cross-encoder) iki yönlü etki yaptı:**
+  - R@5 0.97 → **1.00**: k07'de doğru madde M21 12. sıradan 5. sıraya çıktı, artık LLM'in göreceği ilk 5'te. kelime_kesin R@5 0.88 → 1.00.
+  - Ama R@1 0.84 → 0.77, MRR 0.94 → 0.91. En çok parafraz düştü (R@1 0.86 → 0.57): p01, p06, p07'de doğru madde 1.'den 2.'ye indi. Reranker'ın 1. sıraya koyduğu maddeler komşu maddeler (p01: pazarlık yerine doğrudan temin M22, p07: katılamayacaklar M11 yerine yasak fiiller M58) ya da tanım maddesi (c03: M4).
+  - 9 soruda sıra değişti: 3'ü iyileşti (t09, k07, p05), 6'sı kötüleşti, ama hepsi 1 sıra kayma.
+  - Hız: dense 40 soruyu ~2 sn'de, reranker'lı ~74 sn'de ölçtü (soru başına ~2 sn ek, MacBook MPS). Ayrıca 2.2 GB model ve torch gerektiriyor.
+  - Hibrit + reranker dense + reranker'dan kötü: BM25'in getirdiği zayıf adaylar reranker'ı da yanıltıyor (cok_madde R@5 0.80).
+- **Karar:** Fark 35 soruda 1-2 soruluk, gürültü seviyesinde. Kesin bir kazanç yok. Varsayılan `dense` kalıyor, `dense_rerank` seçenek olarak duruyor. LLM ilk 5'i göreceği için asıl karar cevap üretiminde verilecek: aynı sorularla dense ve dense_rerank'in **cevap doğruluğu** karşılaştırılacak.
 - **Varsayılan arama:** `dense` + `mevzuat_clean`.
 
 ### Cevap kalitesi (Gün 2'den itibaren)

@@ -20,3 +20,18 @@ def test_rrf_rewards_items_high_in_both_lists():
 def test_rrf_single_list_keeps_order():
     lst = [d("a"), d("b"), d("c")]
     assert [x["id"] for x in rrf([lst])] == ["a", "b", "c"]
+
+
+def test_rerank_orders_by_score_and_keeps_ties_stable():
+    from app.rerank import rerank
+
+    items = [d("a"), d("b"), d("c"), d("e")]
+    fake = {"a": 0.1, "b": 0.9, "c": 0.1, "e": 0.5}
+    out = rerank("soru", items, lambda it: it["id"], scorer=lambda q, docs: [fake[x] for x in docs])
+    assert [x["id"] for x in out] == ["b", "e", "a", "c"]
+
+
+def test_rerank_empty():
+    from app.rerank import rerank
+
+    assert rerank("soru", [], str, scorer=lambda q, docs: []) == []

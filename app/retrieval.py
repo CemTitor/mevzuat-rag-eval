@@ -7,6 +7,8 @@
            Türkçe bilgi erişiminde bilinen ucuz bir kök bulma yaklaşımı. Sınırı: kısa
            köklerde işe yaramaz ("üyeden" -> "üyede", "üyesi" -> "üyesi" ayrı kalır).
 - hybrid : dense + bm25_f5 listelerini RRF ile birleştirir.
+- dense_rerank / hybrid_rerank: ilk RERANK_DEPTH adayı cross-encoder ile yeniden sıralar
+           (app/rerank.py, torch gerekir: uv run --group rerank ...).
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from app.text import tokenize
 
 RRF_K = 60       # RRF sabiti (literatürdeki standart değer)
 FUSE_DEPTH = 50  # her listeden kaç sonuç birleştirmeye girer
+RERANK_DEPTH = 20  # reranker'a kaç aday girer (ölçüm DEPTH'iyle aynı: dense'in bulduğu küme değişmez)
 
 
 def _doc_text(c: dict) -> str:
@@ -87,4 +90,19 @@ def hybrid(question: str, n: int, collection: str | None = None) -> list[dict]:
     return rrf([dense(question, FUSE_DEPTH, collection), bm25_f5(question, FUSE_DEPTH, collection)])[:n]
 
 
-RETRIEVERS = {"dense": dense, "bm25": bm25, "bm25_f5": bm25_f5, "hybrid": hybrid}
+# ---------- reranker ----------
+
+def dense_rerank(question: str, n: int, collection: str | None = None) -> list[dict]:
+    from app.rerank import rerank
+
+    return rerank(question, dense(question, max(n, RERANK_DEPTH), collection), _doc_text)[:n]
+
+
+def hybrid_rerank(question: str, n: int, collection: str | None = None) -> list[dict]:
+    from app.rerank import rerank
+
+    return rerank(question, hybrid(question, max(n, RERANK_DEPTH), collection), _doc_text)[:n]
+
+
+RETRIEVERS = {"dense": dense, "bm25": bm25, "bm25_f5": bm25_f5, "hybrid": hybrid,
+              "dense_rerank": dense_rerank, "hybrid_rerank": hybrid_rerank}
