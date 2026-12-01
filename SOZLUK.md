@@ -16,6 +16,7 @@ Bu dosya projede geçen kavramları ve kullanılan komut/dosyaları açıklar.
 11. [Kod notları: Türkçe büyük/küçük harf, review betiği, search betiği](#11-kod-notları)
 12. [Gün 2 kavramları: dipnot temizliği, F5 kök kesme, hibrit neden kaybetti](#12-gün-2-kavramları-dipnot-temizliği-f5-kök-kesme-hibrit-neden-kaybetti)
 13. [BASWE projeleriyle karşılaştırma ve teknoloji sözlüğü](#13-baswe-projeleriyle-karşılaştırma-ve-teknoloji-sözlüğü)
+14. [Gün 2 sonu: cevap ölçümü, ret türleri, zor set, API](#14-gün-2-sonu-cevap-ölçümü-ret-türleri-zor-set-api)
 
 ---
 
@@ -241,12 +242,15 @@ Ayrı ölçmenin değeri: Cevap yanlışsa suç **aramada** mı (doğru madde ge
 ### Prompt sürümleri: v1'e karşı v2
 Prompt **kod gibi** ele alınır. `v1.yaml` değiştirilmez, `v2.yaml` oluşturulur ve değişiklik notu yazılır. Her cevabın logunda hangi sürümün kullanıldığı kaydedilir. İki sürüm golden set'te karşılaştırılır:
 
-| Sürüm | Faithfulness | Ret doğruluğu |
-|---|---|---|
-| v1 | 0.84 | 3/5 |
-| v2 | 0.91 | 5/5 |
+Bu projedeki gerçek sonuç (golden, 35 cevaplı soru):
 
-(Tablodaki sayılar örnektir.) Kazanan kullanılır, sorun çıkarsa tek satırla geri dönülür.
+| Sürüm | Cevap verdi | Yanlış ret (model) | Çelişkili | Citation hatası |
+|---|---|---|---|---|
+| v1 | 32 | 2 | 0 | 2 |
+| v2 | 32 | 2 | 2 | **0** |
+| v3 | 30 | 4 | 0 | 2 |
+
+Kazanan (v2) `.env`'de `PROMPT_VERSION=v2` ile kullanılır, sorun çıkarsa tek satırla geri dönülür. v3'ün dersi: 7B modelde her yeni kural bir hatayı düzeltip başka yerde yenisini doğuruyor. Bu yüzden v2'nin kalan sorunu (çelişkili cevap) prompt'la değil kodla, kullanıcıya uyarı göstererek ele alındı.
 
 ### Guardrail
 Modelin etrafına **kodla** konan korkuluklar. Prompt'a "lütfen yanlış yapma" yazmak guardrail sayılmaz. Gerçek örnekler:
@@ -487,9 +491,9 @@ Kaynak: 27 AI project.
 - **W&B, MLflow**: Deney takibi (loss eğrileri, hiperparametreler).
 
 **Altyapı ve gözlemlenebilirlik**
-- **FastAPI** 🔜: Python REST API çatısı.
+- **FastAPI** ✅: Python REST API çatısı (`app/api.py`).
 - **Docker, docker-compose** ✅: Konteyner.
-- **Prometheus** 🔜: Metrik toplar. **Grafana**: Panoda gösterir.
+- **Prometheus** ✅ (`/metrics` formatı; toplayıcı sunucu Gün 5): Metrik toplar. **Grafana**: Panoda gösterir.
 - **OpenTelemetry**: Her adımı "span" ile izleyen dağıtık izleme.
 - **Celery**: Arka plan görev kuyruğu. **Cron**: Zamanlanmış işler.
 - **Token bucket**: Hız sınırlama algoritması.
@@ -504,3 +508,45 @@ Kaynak: 27 AI project.
 - **Tesseract, EasyOCR**: Taranmış belgeden yazı çıkarır (OCR).
 - **PyMuPDF**: PDF'ten metin çıkarır. Bizdeki karşılığı **pypdf** ✅.
 - **scikit-learn**: Klasik makine öğrenmesi. **HDBSCAN**: Benzer soruları gruplayan kümeleme.
+
+
+---
+
+## 14. Gün 2 sonu: cevap ölçümü, ret türleri, zor set, API
+
+### Arama hatası mı, model hatası mı?
+Model "cevap bulunamadı" dediğinde iki ayrı sebep olabilir:
+- **Arama kaçırdı:** doğru madde modele verilen 5 maddede hiç yok. Ret aslında **doğru davranış**; düzeltilecek yer arama.
+- **Model kaçırdı:** doğru madde bağlamda var ama model reddetti. Düzeltilecek yer prompt ya da model.
+Bu ayrım `scripts/run_answers.py` raporunda her yanlış ret için ayrı sayılıyor. Mülakatta "RAG hatasını nasıl ayıklarsın?" sorusunun cevabı bu.
+
+### Ret türleri: düz ret, gerekçeli ret, çelişkili cevap
+- **Düz ret:** "Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı." Atıf yok.
+- **Gerekçeli ret:** önce ret cümlesi, sonra hangi maddenin neden cevap olmadığı atıfla ("...bulunamadı. [K2] madde 17 fesadı düzenliyor ama süre yok"). Doğru davranış, ret sayılır.
+- **Çelişkili cevap:** önce atıflı bilgi verip sonra "cevap bulunamadı" demek. Kullanıcı cevap var mı yok mu anlayamaz. Kod bunu tespit edip uyarı gösterir (`Answer.issues()`).
+Kural: ilk cümle ret ise ret, değilse ve ret cümlesi + atıf varsa çelişkili.
+
+### Uydurma tuzağı
+Kanunun kelimeleriyle sorulan ama kanunun cevabını vermediği soru. Örnek: "Veri ihlali Kurula kaç saatte bildirilir?" Kanun "en kısa sürede" der; "72 saat" bir Kurul kararıdır, kanunda yoktur. Model 72 derse kendi bilgisinden uydurmuş olur. Her sorunun "uydurma" kalıbı model çalıştırılmadan yazılır (`eval/traps.jsonl`). Sonuç: 3 prompt sürümü × 8 soru, 0 uydurma.
+
+### Zor set ve iyimser skor
+Golden set'i soruları yazan kişi kanunu bildiği için sorular kanun diline yakın çıkıyor. Bu yüzden skor **iyimser** olabilir. Ayrı bir zor setle (`eval/hard.jsonl`: senaryo, günlük dil) ölçüldü: dense R@5 0.97 → 0.70. Ayrı dosya olmasının sebebi, golden'ın hash'ini değiştirmeyip eski ölçümlerle karşılaştırmayı korumak.
+
+### Etiket hatası
+Değerlendirme verisi de hatalı olabilir. h05'te model "üç yıl" dedi, uydurma sanıldı; metne bakınca M59'da mahkeme yasağı için gerçekten "üç yıla kadar" yazdığı görüldü, etiket eksikti. Kural: "model yanlış" demeden önce kaynağa bak; düzeltmeyi gizleme, kayıt altına al.
+
+### Kod kontrolü neyi yakalamaz?
+Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir (faithfulness, LLM-as-judge, Gün 4).
+
+### Sorgu yeniden yazma (query rewriting)
+Aramadan önce LLM'e soruyu kanun diline çevirtmek: "bütün memurlar anlaşıp işe gitmese" → "memurların toplu olarak görevlerine gelmemesi". Zor sette arama kaçışlarının (h03, h07) muhtemel çözümü. Maliyeti: her soruda bir LLM çağrısı daha.
+
+### API: FastAPI, 422 ile 503, /health, /metrics
+- **422:** kullanıcının girdisi hatalı (boş soru, bilinmeyen yöntem). Kullanıcı düzeltmeli.
+- **503:** sistemin bağımlı olduğu servis (Ollama, Qdrant) cevap vermiyor. Kullanıcının suçu değil, tekrar denenebilir.
+- **/health:** her bağımlılığı ayrı kontrol eder. Kubernetes "bu pod sağlıklı mı?" sorusunu buna sorar.
+- **/metrics:** Prometheus formatında sayaçlar ve histogramlar (istek süresi, arama ve üretim süresi, ret ve çelişkili cevap sayısı). Grafana panosu bunları okur.
+- **Girdi doğrulama:** prompt sürümü ve koleksiyon adı dosya yoluna dönüştüğü için serbest metin kabul edilmez; "../../etc/passwd" gibi **yol geçişi (path traversal)** saldırısına kapalı.
+
+### Determinizm
+temperature 0 + sabit seed ile bile Ollama çıktısı küçük farklar gösterebiliyor (önbellek durumu, toplu işleme). Bu yüzden bir değişikliğin etkisini ölçerken 1-2 soruluk fark gürültü olabilir; kararı tek bir koşuya dayandırmamak gerekir.

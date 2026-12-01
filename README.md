@@ -55,15 +55,29 @@ Her gün aynı soru setiyle ölçülür. Satırlar yalnızca aynı soru setiyle 
 
 LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5. Tek gerçek kayıp `k07` ("Kurul kaç üyeden oluşur?"): doğru madde 10. sırada, yani ilk 5'in dışında. Dense arama kesin ifadelerde zayıf kalıyor. Ayrıntılı analiz: [results/day1_dense/rapor.md](results/day1_dense/rapor.md).
 
-Golden set kolay olabilir, bu yüzden skorlar iyimser olabilir. Gün 2'de zor sorular eklenecek.
+### Gün 2: arama yöntemleri, cevap üretimi, zor sorular ✅
+
+| Ölçüm | Sonuç |
+|---|---|
+| Arama (golden, R@5) | dense **0.97**, BM25 0.64, BM25-F5 0.71, hibrit (RRF) 0.84, dense + reranker 1.00 (ama R@1 0.84 → 0.77) |
+| Arama (**zor sorular**, R@5) | dense **0.70**, dense + reranker 0.80, hibrit 0.60, BM25 0.20 |
+| Cevap, prompt v2 (golden) | 35 cevaplı sorudan 32 cevap, citation hatası **0**, yanlış ret 2 (model) + 1 (arama) |
+| Cevapsız sorular | 5/5 doğru ret |
+| Uydurma tuzakları (8 soru × 3 prompt) | **0** rakam uydurma |
+| Cevap (zor sorular, v2) | 10 sorudan 2'si tam doğru, 1 kısmen; 3'ünde arama kaçırdı |
+
+- **Golden skorları iyimser çıktı.** Gerçek kullanıcı dili (senaryo, günlük kelimeler) R@5'i 0.97'den 0.70'e indiriyor.
+- **Kodla yapılan kontroller (citation, ret) içerik hatasını yakalamıyor:** zor sette yanlış bir cevap tüm kontrollerden temiz geçti. İçerik doğruluğu Gün 4'te ölçülecek.
+- Prompt v2 varsayılan; v3 denendi ve geri gitti (kural eklemek 7B modelde başka yeri bozdu).
+
+Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 ### Sonraki ölçümler 🔄
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Gün 2 | BM25 + RRF hibrit arama, reranker | 🔄 |
-| Gün 2-4 | Cevap kalitesi: doğru cevap, doğru ret, geçerli citation | 🔄 |
-| Gün 4 | Model karşılaştırması, chunk boyutu deneyi, RAG'siz baz çizgisi | 🔄 |
+| Gün 3 | MCP araçları, agent, SQL guardrail, zehirli belge testi | 🔄 |
+| Gün 4 | İçerik doğruluğu (faithfulness / LLM hakem), model karşılaştırması, chunk boyutu, RAG'siz baz çizgisi, sorgu yeniden yazma | 🔄 |
 
 ## Mimari
 

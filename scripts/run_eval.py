@@ -1,6 +1,7 @@
 """Golden set üzerinde arama kalitesini ölçer ve results/<ad>/ altına rapor yazar.
 
   uv run python -m scripts.run_eval --name day1_dense --retriever dense
+  uv run python -m scripts.run_eval --name day2_hard_dense --questions eval/hard.jsonl   (zor sorular, Gün 2.0)
 
 Çıktılar:
   results/<ad>/metrics.json        özet sayılar (karşılaştırma tablosu için)
@@ -78,7 +79,7 @@ def summarize(rows: list[dict], key: str = "category") -> dict:
 # ---------- rapor ----------
 
 def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
-    cats = [c for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde") if c in summary] + ["TOPLAM"]
+    cats = [c for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde", "zor") if c in summary] + ["TOPLAM"]
     L = [
         f"# Rapor: {meta['name']}",
         "",
@@ -148,9 +149,10 @@ def main() -> None:
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--collection", default=settings.collection,
                     help="varsayılan .env'deki COLLECTION (mevzuat_clean). Gün 1'i tekrar etmek için: mevzuat")
+    ap.add_argument("--questions", default=str(GOLDEN), help="soru dosyası (ör. eval/hard.jsonl)")
     a = ap.parse_args()
 
-    raw = GOLDEN.read_bytes()
+    raw = Path(a.questions).read_bytes()
     golden = [json.loads(l) for l in raw.decode("utf-8").splitlines() if l.strip()]
     retrieve = RETRIEVERS[a.retriever]
 
@@ -168,7 +170,7 @@ def main() -> None:
         origins[q["origin"]] += 1
     meta = {
         "name": a.name, "date": date.today().isoformat(), "retriever": a.retriever, "collection": a.collection,
-        "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
+        "questions": a.questions, "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
         "origins": dict(origins), "n_unanswerable": sum(q["category"] == "cevapsiz" for q in golden),
         "seconds": round(time.time() - t0, 1),
     }

@@ -42,11 +42,11 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 
 **Bulgular:** k07 doğru madde 10. sırada · PDF dipnotları parçaları kirletiyor · Dense arama beklenenden iyi, golden set fazla kolay olabilir (Gün 2'de zor soru eklemeyi düşün).
 
-## Gün 2: Arama kalitesi + cevap üretimi 🔄
+## Gün 2: Arama kalitesi + cevap üretimi ✅
 
 | # | İş | Bitti sayılır |
 |---|---|---|
-| 2.0 | Golden sete birkaç **zor soru** ekle (dense'in zorlanacağı, kelime örtüşmesi düşük) | Skorlar iyimser mi, ölçüldü |
+| 2.0 ✅ | Golden sete birkaç **zor soru** ekle (dense'in zorlanacağı, kelime örtüşmesi düşük) | Skorlar iyimser mi, ölçüldü. **Evet, iyimser:** ayrı 10 soruluk zor sette (`eval/hard.jsonl`) dense R@5 0.97 → 0.70, R@1 0.84 → 0.45; reranker zor sette yardım etti (R@5 0.80). Cevapta 10 sorudan 2'si tam doğru; h02 yanlış ama citation kontrolü temiz (içerik doğruluğu Gün 4.4) |
 | 2.1 ✅ | Dipnot temizliği (chunker) | 657 M102 ve 4734 M19 parçaları temiz, Recall değişimi ölçüldü. **Sonuç:** R@1 0.81 → 0.84 |
 | 2.2 ✅ | BM25 + dense + **RRF** hibrit arama | k07 ve k02'nin sırası öncesi/sonrası tabloda. **Sonuç:** hibrit dense'ten kötü (R@5 0.84 / 0.97), varsayılan dense kaldı |
 | 2.3 ✅ | **bge-reranker-v2-m3** (top 20 → top 5) | Reranker'lı/reranker'sız Recall@5 ve MRR. **Sonuç:** R@5 0.97 → 1.00 (k07 çözüldü) ama R@1 0.84 → 0.77, soru başına +2 sn. Varsayılan dense kaldı, cevap doğruluğuyla tekrar karşılaştırılacak |

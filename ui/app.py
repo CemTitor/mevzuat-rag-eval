@@ -256,7 +256,7 @@ def tab_compare() -> None:
         t = d["summary"]["TOPLAM"]
         row = {"Çalıştırma": n, "Retriever": d["meta"]["retriever"], "Soru": d["meta"]["n_questions"],
                "R@1": t["recall@1"], "R@5": t["recall@5"], "MRR": t["mrr"]}
-        for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde"):
+        for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde", "zor"):
             row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
         rows.append(row)
     df = pd.DataFrame(rows).set_index("Çalıştırma")

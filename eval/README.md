@@ -17,6 +17,15 @@ Hedef dağılım (≈40 soru):
 | `cok_madde` | 5 | Cevap iki maddeyi birleştirmeyi gerektirir |
 | `cevapsiz` | 5 | Korpusta yok, sistem reddetmeli (halüsinasyon testi) |
 
+## Zor sorular (`hard.jsonl`)
+
+Golden setten ayrı, 10 soru (`category: zor`, Gün 2.0). Amaç golden skorlarının iyimser olup olmadığını ölçmek. Kurallar:
+
+- Günlük dil ya da senaryo; kanunun terimi soruda geçmez ("kayınpeder" ↔ "eşinin babası", "maaş almadan evde kalmak" ↔ "aylıksız izin").
+- Golden'da sorulmamış maddeler (h09 hariç: m.104'ün başka fıkrası).
+- Beklenen madde metinde doğrulandı, sorular arama çalıştırılmadan yazıldı. `zorluk` alanı sorunun neden zor olduğunu söyler.
+- Etiket düzeltmesi kayıt altında: h05'e M59 sonradan eklendi (gerekçe `zorluk` alanında).
+
 ## Uydurma tuzakları (`traps.jsonl`)
 
 Golden setten ayrı, 8 soru (`category: tuzak`). Konu kanunlara yakın ama sorulan rakamı (gün, yıl, saat, TL, yaş) dört kanun vermiyor. Her soru metinde doğrulandı. Alanlar:

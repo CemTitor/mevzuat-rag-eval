@@ -48,7 +48,7 @@ from app.retrieval import RETRIEVERS
 
 GOLDEN = Path("eval/golden.jsonl")
 RESULTS = Path("results")
-CATS = ("tek_madde", "kelime_kesin", "parafraz", "cok_madde")
+CATS = ("tek_madde", "kelime_kesin", "parafraz", "cok_madde", "zor")
 
 
 # ---------- saf fonksiyonlar (test edilir) ----------
