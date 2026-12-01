@@ -3,7 +3,7 @@
   uv run --group ui streamlit run ui/app.py
   (reranker'lı arama/eval için: uv run --group ui --group rerank streamlit run ui/app.py)
 
-Sekmeler: Arama, Eval sonuçları, Karşılaştırma, Soru seti.
+Sekmeler: Soru sor, Arama, Eval sonuçları, Karşılaştırma, Soru seti.
 Veriyi results/ ve eval/ altındaki dosyalardan okur; yeni mantık içermez, scripts/ ile aynı
 fonksiyonları kullanır.
 """
@@ -62,6 +62,59 @@ def load_chunk_texts() -> dict[tuple[str, str], str]:
 
 def short(source: str, madde: str) -> str:
     return f"{source.split('_')[0]} {madde}"
+
+
+# ---------- sekme 0: soru sor (cevap üretimi) ----------
+
+def tab_ask() -> None:
+    st.subheader("Soru sor")
+    st.caption("Arama → ilk 5 madde → Qwen → [n] kaynaklı cevap (`app/answer.py`). Üretim soru başına ~8-20 sn.")
+    golden = read_jsonl(GOLDEN)
+    examples = ["(kendi sorunu yaz)"] + [f"{g['id']} · {g['category']} · {g['question']}" for g in golden]
+    pick = st.selectbox("Hazır senaryo (soru setinden)", examples)
+    default = "" if pick == examples[0] else pick.split(" · ", 2)[2]
+    with st.form("ask"):
+        q = st.text_area("Soru", value=default, height=80,
+                         placeholder="Bilgi edinme başvurusu kaç iş günü içinde cevaplanır?")
+        c1, c2 = st.columns(2)
+        method = c1.selectbox("Arama yöntemi", _retrievers())
+        prompts = sorted(p.stem for p in (ROOT / "prompts" / "answer").glob("*.yaml"))
+        version = c2.selectbox("Prompt", prompts)
+        go = st.form_submit_button("Sor", type="primary")
+    if go and q.strip():
+        try:
+            from app.answer import ask
+            with st.spinner("Aranıyor ve cevap üretiliyor..."):
+                st.session_state["last_answer"] = ask(q.strip(), method, version)
+        except Exception as e:
+            st.error(f"Cevap üretilemedi: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`, `ollama serve`)")
+            return
+    r = st.session_state.get("last_answer")
+    if r is None:
+        return
+
+    g = next((x for x in golden if x["question"] == r.question), None)
+    if g is not None:
+        exp = ", ".join(short(e["source"], e["madde"]) for e in g["expected"]) or "yok (cevapsız soru: ret beklenir)"
+        st.info(f"Soru setinde **{g['id']}** ({g['category']}) · beklenen: {exp}")
+
+    (st.warning if r.refused else st.success)("Model cevap vermeyi reddetti." if r.refused else "Cevap")
+    st.markdown(r.answer)
+    known = {s.n for s in r.sources}
+    bad = [n for n in r.cited if n not in known]
+    if bad:
+        st.error(f"Bağlamda olmayan atıf: {bad} (bağlamda sadece [1]-[{len(r.sources)}] var)")
+    if not r.refused and not r.cited:
+        st.warning("Cevapta hiç [n] atfı yok.")
+    st.caption(f"`{r.retriever}` · prompt `{r.prompt_version}` · `{r.model}` · "
+               f"arama {r.seconds['retrieve']} sn · üretim {r.seconds['generate']} sn")
+
+    st.markdown("**Modele verilen bağlam** (✅ = cevapta atıf yapıldı)")
+    exp_keys = {(e["source"], e["madde"]) for e in g["expected"]} if g else set()
+    for s in r.sources:
+        tags = ("✅ " if s.n in r.cited else "▫️ ") + (" · 🎯 beklenen" if (s.source, s.madde) in exp_keys else "")
+        with st.expander(f"[{s.n}] {short(s.source, s.madde)}  {tags}"):
+            st.text(s.text)
 
 
 # ---------- sekme 1: arama ----------
@@ -275,7 +328,9 @@ def tab_golden() -> None:
 
 
 st.title("⚖️ Mevzuat Asistanı")
-t1, t2, t3, t4 = st.tabs(["Arama", "Eval sonuçları", "Karşılaştırma", "Soru seti"])
+t0, t1, t2, t3, t4 = st.tabs(["Soru sor", "Arama", "Eval sonuçları", "Karşılaştırma", "Soru seti"])
+with t0:
+    tab_ask()
 with t1:
     tab_search()
 with t2:
