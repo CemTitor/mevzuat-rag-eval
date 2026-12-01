@@ -2,31 +2,32 @@
 
 Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla ölçen eval altyapısı**. Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
-> **Durum:** 5 günlük planın 1. günü bitti, 2. gün devam ediyor. ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+> **Durum:** 5 günlük planın 1. ve 2. günü bitti, sırada 3. gün (MCP, agent, SQL). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
 
 | Özellik | Durum | Gün |
 |---|---|---|
 | Madde bazlı chunking, bge-m3 + Qdrant ingestion, dense arama | ✅ | 1 |
 | 40 soruluk golden set, eval runner, kategori ve köken bazlı rapor | ✅ | 1 |
 | Streamlit arayüzü (arama, eval, karşılaştırma) | ✅ | 1 |
-| BM25 + RRF hibrit arama, reranker | 🔄 | 2 |
-| Kaynak gösteren cevap üretimi, citation doğrulama, "bilmiyorum" davranışı | 🔄 | 2 |
-| Prompt sürümleme (v1 → v2) ve karşılaştırma | 🔄 | 2 |
-| REST API (`/ask`, `/search`, `/health`, `/metrics`) | 🔄 | 2 |
+| Dipnot temizliği, BM25 + RRF hibrit arama, reranker (hepsi ölçüldü) | ✅ | 2 |
+| Kaynak gösteren cevap üretimi, citation doğrulama, "bilmiyorum" davranışı | ✅ | 2 |
+| Prompt sürümleme (v1 → v2 → v3) ve karşılaştırma | ✅ | 2 |
+| Zor soru seti ve uydurma tuzakları (golden'dan ayrı) | ✅ | 2 |
+| REST API (`/ask`, `/search`, `/health`, `/metrics`) | ✅ | 2 |
 | MCP server (TypeScript), agent, salt-okunur SQL aracı | 🔄 | 3 |
 | Faithfulness ölçümü, model karşılaştırması, RAG'siz baz çizgisi | 🔄 | 4 |
 | Docker, Kubernetes, CI kapısı | 🔄 | 5 |
 
 ## Kapsanan mevzuat
 
-Şu an 4 kanun var (toplam 951 parça):
+Şu an 4 kanun var. Varsayılan koleksiyon `mevzuat_clean` (dipnotlar temizlenmiş, 878 parça); ilk sürüm `mevzuat` (951 parça) karşılaştırma için duruyor.
 
-| Kanun | Parça |
-|---|---|
-| 4734 sayılı Kamu İhale Kanunu | 213 |
-| 4982 sayılı Bilgi Edinme Hakkı Kanunu | 36 |
-| 657 sayılı Devlet Memurları Kanunu | 643 |
-| 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) | 59 |
+| Kanun | Parça (`mevzuat_clean`) | Parça (`mevzuat`) |
+|---|---|---|
+| 4734 sayılı Kamu İhale Kanunu | 200 | 213 |
+| 4982 sayılı Bilgi Edinme Hakkı Kanunu | 35 | 36 |
+| 657 sayılı Devlet Memurları Kanunu | 586 | 643 |
+| 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) | 57 | 59 |
 
 ## Öne çıkanlar
 
@@ -35,8 +36,11 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 - **Elle gözden geçirilmiş eval seti:** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
 - **Kategori bazlı rapor:** Tek toplam sayıya değil, Recall@k ve MRR'ın kategori kırılımına bakılır. Her çalıştırma `results/` altına rapor, metrik ve soru bazlı sıra dosyası yazar. ✅
 - **Streamlit arayüzü:** Arama, eval sonuçları, günler arası karşılaştırma ve soru seti tek ekranda. ✅
-- **Hibrit arama ve reranker:** BM25 + RRF, ardından `bge-reranker-v2-m3` (top 20 → top 5). 🔄
-- **Kaynaklı cevap ve citation doğrulama:** Cevaptaki her `[n]` atfı kodla kontrol edilir, uydurma kaynak yakalanır. 🔄
+- **Arama yöntemleri yan yana ölçüldü:** BM25, Türkçe kök kesmeli BM25 (F5), BM25 + dense RRF hibrit ve `bge-reranker-v2-m3` (top 20 → top 5). Hibrit bu veride dense'ten kötü çıktı; ölçülmeden "hibrit daha iyidir" denmedi. Varsayılan dense. ✅
+- **Kaynaklı cevap ve citation doğrulama:** `qwen2.5:7b-instruct` sadece bağlamdaki maddelere dayanarak cevap verir, her iddiaya `[K1]` gibi kaynak etiketi koyar. Etiketler kodla kontrol edilir: bağlamda olmayan kaynak, atıfsız cevap, anılıp atıf yapılmayan madde ve çelişkili cevap (hem bilgi verip hem "bulunamadı" demek) kullanıcıya hata ya da uyarı olarak gösterilir. ✅
+- **Ret ölçümü:** Yanlış ret ikiye ayrılır: "arama kaçırdı" (doğru madde bağlamda yok, ret doğru davranış) ve "model kaçırdı" (madde vardı, model reddetti). Uydurma tuzakları kanunun rakam vermediği soruları sorar, cevapta rakam uydurulup uydurulmadığı ölçülür. ✅
+- **Sürümlenmiş prompt'lar:** `prompts/answer/v1-v3.yaml`, her birinde değişiklik notu ve ölçülen sonuç. ✅
+- **HTTP API:** FastAPI, Pydantic girdi doğrulama, bağımlılık sağlık kontrolü, Prometheus metrikleri. ✅
 - **MCP ve agent:** `search_mevzuat`, `get_madde`, `query_db` araçları. 🔄
 
 ## Sonuçlar
@@ -82,27 +86,26 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 ## Mimari
 
 ```
-Soru → /ask (FastAPI)                                              🔄
-        ├─ BM25 ─┐                                                 🔄
-        └─ Dense ┴→ RRF → top 20 → Reranker → top 5 → LLM (prompt v2) → Cevap + [n] kaynaklar
-         ✅ dense   🔄     🔄        🔄                  🔄
-                                                                │
-                                                     Citation doğrulama (kodla)  🔄
-Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · query_db (sadece SELECT)  🔄
+Soru → /ask (FastAPI) ✅
+        └─ Arama ✅  varsayılan: dense (bge-m3 + Qdrant) → ilk 5 madde
+                     seçenek:   bm25 · bm25_f5 · hybrid (RRF) · dense_rerank · hybrid_rerank
+             → LLM (qwen2.5:7b, prompt v2) ✅ → Cevap + [K1]..[K5] kaynak etiketleri
+             → Doğrulama (kodla) ✅: citation hatası / uyarı, ret, çelişkili cevap
+Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · query_db (sadece SELECT)  🔄 Gün 3
 ```
 
-Şu an çalışanlar: chunking, ingestion, dense arama ve eval. Geri kalanı [PLAN.md](PLAN.md) içinde gün gün işaretli.
+Arama ve cevap katmanı çalışıyor. MCP, agent, SQL aracı ve dağıtım [PLAN.md](PLAN.md) içinde gün gün işaretli.
 
 ## Teknolojiler
 
 | Alan | Şu an kullanılan | Planlanan ([PLAN.md](PLAN.md)) |
 |---|---|---|
 | Dil / araçlar | Python 3.11+, uv, pytest | TypeScript (MCP server) |
-| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM) | `bge-reranker-v2-m3`, Llama 3.1 / Gemma karşılaştırması |
-| Vektör DB / arama | Qdrant (`qdrant-client`), dense arama | BM25 (`rank-bm25`) + RRF hibrit arama |
-| Veri hazırlama | `pypdf`, madde bazlı chunker (`app/text.py`) | Dipnot temizliği |
-| Eval | Kendi runner'ı (Recall@k, MRR), `pyyaml`, `pydantic-settings` | Faithfulness ölçümü, CI kapısı (GitHub Actions) |
-| Servis | Docker Compose (Qdrant) | FastAPI (`/ask`, `/search`), Prometheus metrikleri, MCP + agent, SQL aracı, Kubernetes |
+| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 / Gemma karşılaştırması |
+| Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | Sorgu yeniden yazma |
+| Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | Faithfulness / LLM hakem, CI kapısı (GitHub Actions) |
+| Servis | FastAPI (`/ask`, `/search`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | MCP + agent, SQL aracı, Kubernetes |
 | Arayüz | Streamlit, pandas | |
 
 ## Kurulum
@@ -114,8 +117,10 @@ cp .env.example .env
 docker compose up -d                 # Qdrant
 ollama pull bge-m3
 ollama pull qwen2.5:7b-instruct
-uv sync
+uv sync --all-groups                 # ui (Streamlit) ve rerank (torch) grupları dahil
 ```
+
+Reranker ilk kullanımda Hugging Face'ten `BAAI/bge-reranker-v2-m3` modelini indirir (~2.2 GB). Sadece dense arama ve API için `uv sync` yeterli.
 
 Mevzuat PDF'leri repoda yok. Şu dosyaları `data/raw/` altına koy (kanunlar kamuya açık, mevzuat.gov.tr):
 
@@ -160,9 +165,9 @@ MCP server ve Kubernetes komutları ilgili günler bitince buraya eklenecek. �
 |---|---|
 | `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), HTTP API (`api`) |
 | `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `review_eval`, `difficulty` |
-| `eval/` | `golden.jsonl` (40 soru) ve hazırlama kuralları |
+| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı) ve hazırlama kuralları |
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
-| `prompts/` | Sürümlenmiş prompt dosyaları |
+| `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü |
-| `tests/` | Birim testleri |
+| `tests/` | Birim testleri (66 test; Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |

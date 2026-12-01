@@ -68,7 +68,7 @@ def test_upstream_failure_is_503(client, monkeypatch):
 
 
 def test_health_reports_each_dependency(client, monkeypatch):
-    monkeypatch.setattr(api, "_check", lambda url: "ok" if "11434" in url else "hata: ConnectError")
+    monkeypatch.setattr(api, "_check", lambda url: "ok" if url.endswith("/api/tags") else "hata: ConnectError")
     r = client.get("/health")
     assert r.status_code == 503 and r.json()["dependencies"] == {"ollama": "ok", "qdrant": "hata: ConnectError"}
 
