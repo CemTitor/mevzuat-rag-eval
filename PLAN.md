@@ -54,7 +54,7 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 2.5 ✅ | **Citation doğrulama** + cevap eval'i | Uydurma `[7]` yakalanıyor, testi var. `app/citations.py`, `scripts/run_answers.py` → `results/day2_answers_dense_v1/`: bağlam dışı numara ve atıfsız cevap = hata; atıfsız madde anma ve bağlamda olmayan madde = uyarı. **40 soru (dense, v1):** 32 cevabın 2'sinde kesin hata (c01 `[11]`, t12 `[11a]`: madde numarası bağlam numarası sanılmış), 32/32 cevap beklenen maddeye atıf yapıyor. temperature 0 + seed tam determinizm vermedi (önbellek durumuna göre çıktı değişiyor) |
 | 2.6 | "Bilmiyorum" davranışı | Cevapsız soru reddediliyor. **İlk ölçüm:** cevapsız 5/5 doğru ret, ama 3 yanlış ret: k07 (doğru madde bağlamda yok, ret aslında doğru davranış), p04 ve p05 (doğru madde bağlamda varken reddetti, v1 fazla temkinli) |
 | 2.7 | FastAPI: `/ask`, `/search`, `/health`, `/metrics` | `curl` ile çalışıyor |
-| 2.8 | Prompt **v2** + değişiklik notu | v1 / v2 aynı sette karşılaştırıldı |
+| 2.8 ✅ | Prompt **v2** + değişiklik notu | v1 / v2 aynı sette karşılaştırıldı. **Sonuç:** citation hatası 2 → 0 (`[K1]` etiketiyle; sadece kural yetmedi), yanlış ret (model) 2 → 1, ama yeni hata: 3 çelişkili cevap (atıf + ret cümlesi). **v3** ("ya cevap ya ret") geri gitti: çelişkili 0 ama yanlış ret 1 → 4, citation hatası 0 → 2. En iyisi v2: varsayılan yapıldı, çelişkili cevap kodda uyarıyla gösteriliyor |
 
 
 ## Gün 3: MCP, agent, SQL ⬜

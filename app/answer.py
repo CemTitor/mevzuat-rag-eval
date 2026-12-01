@@ -21,7 +21,9 @@ from app.config import settings
 
 PROMPTS = Path("prompts/answer")
 TOP_ARTICLES = 5
-SEARCH_DEPTH = 20  # 5 farklı madde bulmak için çekilen parça sayısı
+SEARCH_DEPTH = 20
+CONTRADICTORY_MSG = ("Cevap atıflı bilgi verirken \"cevap bulunamadı\" da diyor (kısmi cevap, kendisiyle çelişiyor). "
+                     "Atıflı kısımları kaynaktan kontrol edin.")  # 5 farklı madde bulmak için çekilen parça sayısı
 REFUSAL = "Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı."
 
 Chat = Callable[[list[dict], dict], str]
@@ -45,8 +47,15 @@ class Answer:
     prompt_version: str
     model: str
     retriever: str
+    contradictory: bool = False                   # atıflı cevap + ret cümlesi birlikte
     seconds: dict = field(default_factory=dict)   # retrieve / generate süreleri
     check: CitationCheck | None = None            # citation doğrulama (app/citations.py)
+
+    def issues(self) -> list[tuple[str, str]]:
+        """Kullanıcıya gösterilecek (seviye, mesaj) listesi: çelişki uyarısı + citation sonuçları.
+        Çelişki prompt'la değil burada, kodla yakalanır (v3 denemesi prompt'la çözmeye çalıştı, geri gitti)."""
+        out = [("uyarı", CONTRADICTORY_MSG)] if self.contradictory else []
+        return out + (self.check.issues() if self.check else [])
 
 
 @lru_cache(maxsize=8)
@@ -66,8 +75,12 @@ def build_sources(hits: list[dict], k: int = TOP_ARTICLES) -> list[Source]:
     return list(by_key.values())
 
 
-def format_context(sources: list[Source]) -> str:
-    return "\n\n".join(f"[{s.n}] {s.source} {s.madde}\n{s.text}" for s in sources)
+DEFAULT_CONTEXT_ITEM = "[{n}] {source} {madde}\n{text}"
+
+
+def format_context(sources: list[Source], item: str = DEFAULT_CONTEXT_ITEM) -> str:
+    """Bağlam biçimi prompt'un parçası: prompt YAML'ı `context_item` ile değiştirebilir (v2: [K1])."""
+    return "\n\n".join(item.format(n=s.n, source=s.source, madde=s.madde, text=s.text) for s in sources)
 
 
 def parse_citations(text: str) -> list[int]:
@@ -75,8 +88,27 @@ def parse_citations(text: str) -> list[int]:
     return numbers_in(text)
 
 
+# Prompt'taki sabit ret cümlesi + modelin kendi kelimeleriyle yazdığı ret kalıpları
+# (v3 c02: "Bağlamda ... hüküm bulunmadığından, cevap verilemeyecek."). Kalıp tek başına yetmez:
+# is_refusal ayrıca hiç atıf olmamasını şart koşar.
+_REFUSAL_PATTERNS = ("cevabı bulunamadı", "cevap verileme", "hüküm bulunmadığı", "hüküm bulunmamakta",
+                    "hakkında hüküm yok")  # v3 k07: tek cümlelik, atıfsız "... hakkında hüküm yok."
+
+
+def has_refusal_phrase(text: str) -> bool:
+    low = text.lower()
+    return any(p in low for p in _REFUSAL_PATTERNS)
+
+
 def is_refusal(text: str) -> bool:
-    return "cevabı bulunamadı" in text.lower()
+    """Gerçek ret: ret cümlesi var ve hiç atıf yok. Atıflı cevap + ret cümlesi ret DEĞİL, çelişkili cevaptır
+    (v2 bazen kısmi cevap verip sonuna ret cümlesi ekledi: t13, c04)."""
+    return has_refusal_phrase(text) and not numbers_in(text)
+
+
+def is_contradictory(text: str) -> bool:
+    """Hem atıflı cevap hem ret cümlesi: kullanıcı 'cevap var mı yok mu' anlayamaz."""
+    return has_refusal_phrase(text) and bool(numbers_in(text))
 
 
 def ollama_chat(messages: list[dict], options: dict) -> str:
@@ -99,12 +131,13 @@ def ask(question: str, retriever: str = "dense", prompt_version: str | None = No
     t1 = time.perf_counter()
     messages = [
         {"role": "system", "content": prompt["system"].strip()},
-        {"role": "user", "content": prompt["user"].format(context=format_context(sources), question=question)},
+        {"role": "user", "content": prompt["user"].format(
+            context=format_context(sources, prompt.get("context_item", DEFAULT_CONTEXT_ITEM)), question=question)},
     ]
     text = chat(messages, prompt.get("params", {}))
     t2 = time.perf_counter()
 
     refused = is_refusal(text)
     return Answer(question=question, answer=text, sources=sources, cited=parse_citations(text),
-                  refused=refused, check=check(text, sources, refused), prompt_version=version, model=settings.llm_model,
+                  refused=refused, contradictory=is_contradictory(text), check=check(text, sources, refused), prompt_version=version, model=settings.llm_model,
                   retriever=retriever, seconds={"retrieve": round(t1 - t0, 2), "generate": round(t2 - t1, 2)})

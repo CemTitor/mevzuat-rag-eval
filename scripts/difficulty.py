@@ -68,10 +68,12 @@ def golden_hash() -> str:
 
 def load_runs(hash_: str | None = None) -> dict[str, dict]:
     """Aynı soru setiyle (hash) koşulmuş çalıştırmalar: ad -> {"retriever", "rows": {id: satır}}.
-    _arsiv gibi alt klasörler alınmaz (glob tek seviye)."""
+    _arsiv gibi alt klasörler alınmaz (glob tek seviye). Cevap eval'leri (per_question.jsonl yok) atlanır."""
     hash_ = hash_ or golden_hash()
     runs = {}
     for m in sorted(RESULTS.glob("*/metrics.json")):
+        if not (m.parent / "per_question.jsonl").exists():
+            continue
         meta = json.loads(m.read_text(encoding="utf-8"))["meta"]
         if meta["golden_hash"] != hash_:
             continue

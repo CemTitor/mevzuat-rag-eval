@@ -55,3 +55,9 @@ def test_bent_letter_citations_are_parsed():
     # c04: model "[1a]", "[1b]" yazdı; eskiden hiç atıf yok sanılıyordu.
     assert numbers_in("a) Tek kişi [1a]. b) Özel hak [1b]. c) Ek [2, 3c].") == [1, 2, 3]
     assert check("Hal a [1a].", CTX, refused=False).ok
+
+
+def test_k_prefixed_citations_from_prompt_v2():
+    assert numbers_in("Süre on beş gündür [K5]. İtiraz [K1, K2]. [k3]") == [5, 1, 2, 3]
+    assert check("Madde 11 uyarınca on beş gün [K5].", CTX, refused=False).issues() == []
+    assert check("On beş gün [K11].", CTX, refused=False).invalid == [11]

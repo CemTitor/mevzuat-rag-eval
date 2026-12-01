@@ -1,4 +1,4 @@
-from app.answer import build_sources, format_context, is_refusal, load_prompt, parse_citations
+from app.answer import CONTRADICTORY_MSG, Answer, build_sources, format_context, is_contradictory, is_refusal, load_prompt, parse_citations
 
 
 def h(src, madde, text):
@@ -38,3 +38,27 @@ def test_prompt_v1_has_placeholders():
     p = load_prompt("v1")
     assert "{context}" in p["user"] and "{question}" in p["user"]
     assert p["user"].format(context="C", question="Q")
+
+
+def test_format_context_custom_item_template():
+    ctx = format_context(build_sources([h("4982", "MADDE 11", "metin")]), "[K{n}] {source} {madde}\n{text}")
+    assert ctx == "[K1] 4982 MADDE 11\nmetin"
+
+
+def test_answer_with_citations_and_refusal_phrase_is_contradictory_not_refusal():
+    # v2 t13: kısmi cevap + sonuna ret cümlesi
+    t = "Teknik ve idari tedbirleri almak [K1].\n\nSağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı."
+    assert not is_refusal(t) and is_contradictory(t)
+    assert not is_contradictory("Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı.")
+
+
+def test_paraphrased_refusal_without_citations_is_refusal():
+    assert is_refusal("Bağlamda sorunun konusunu düzenleyen bir hüküm bulunmadığından, cevap verilemeyecek.")
+    assert not is_refusal("Başvuru on beş günde cevaplanır [K1].")
+
+
+def test_contradictory_answer_shows_warning_before_citation_issues():
+    a = Answer("q", "x [K1]. Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı.", [], [1], False,
+               "v2", "m", "dense", contradictory=True)
+    assert a.issues() == [("uyarı", CONTRADICTORY_MSG)]
+    assert Answer("q", "x [K1].", [], [1], False, "v2", "m", "dense").issues() == []

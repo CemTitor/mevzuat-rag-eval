@@ -9,7 +9,8 @@
     "n_questions": 40,
     "golden_hash": "c7866ff604",
     "subset": null,
-    "seconds": 179.6
+    "seconds": 179.6,
+    "rescored": "2026-12-01"
   },
   "summary": {
     "tek_madde": {
@@ -17,6 +18,7 @@
       "cevap_verdi": 15,
       "yanlis_ret_model": 0,
       "yanlis_ret_arama": 0,
+      "celiskili": 0,
       "citation_hata": 1,
       "citation_uyari": 1,
       "beklenene_atif": 15
@@ -26,6 +28,7 @@
       "cevap_verdi": 32,
       "yanlis_ret_model": 2,
       "yanlis_ret_arama": 1,
+      "celiskili": 0,
       "citation_hata": 2,
       "citation_uyari": 1,
       "beklenene_atif": 32
@@ -35,6 +38,7 @@
       "cevap_verdi": 7,
       "yanlis_ret_model": 0,
       "yanlis_ret_arama": 1,
+      "celiskili": 0,
       "citation_hata": 0,
       "citation_uyari": 0,
       "beklenene_atif": 7
@@ -44,6 +48,7 @@
       "cevap_verdi": 5,
       "yanlis_ret_model": 2,
       "yanlis_ret_arama": 0,
+      "celiskili": 0,
       "citation_hata": 0,
       "citation_uyari": 0,
       "beklenene_atif": 5
@@ -53,6 +58,7 @@
       "cevap_verdi": 5,
       "yanlis_ret_model": 0,
       "yanlis_ret_arama": 0,
+      "celiskili": 0,
       "citation_hata": 1,
       "citation_uyari": 0,
       "beklenene_atif": 5

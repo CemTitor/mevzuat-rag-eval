@@ -6,7 +6,9 @@
 
 Ölçülenler (hepsi kodla, LLM hakem yok):
   Cevaplı sorular
-    - cevap verdi / yanlış ret. Yanlış ret ikiye ayrılır:
+    - cevap verdi / yanlış ret. Ret = ret cümlesi var VE hiç atıf yok. Atıflı cevap + ret cümlesi
+      "çelişkili" sayılır (cevap verdi sayılır ama ayrıca raporlanır).
+      Yanlış ret ikiye ayrılır:
         * arama kaçırdı : beklenen madde modelin gördüğü 5 maddede yok. Ret aslında doğru davranış,
                           sorun aramada.
         * model kaçırdı : beklenen madde bağlamda VAR ama model yine de reddetti (fazla temkinli).
@@ -19,6 +21,8 @@
   faithfulness / LLM hakem işi (Gün 4.4). Rapordaki cevap metinleri elle bakmak için.
 
 Çıktılar: results/<ad>/metrics.json, answers.jsonl, rapor.md
+Puanlama kuralı değişirse LLM'i tekrar çağırmadan yeniden puanla:
+  uv run python -m scripts.run_answers --rescore day2_answers_dense_v1
 Not: Ollama çıktısı temperature 0 + seed ile bile önbellek durumuna göre küçük farklar
 gösterebilir; aynı yapılandırmayı iki kez çalıştırıp farka bakmak gürültüyü ölçer.
 """
@@ -32,6 +36,8 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from app.answer import Source, is_contradictory, is_refusal
+from app.citations import check
 from app.config import settings
 from app.retrieval import RETRIEVERS
 
@@ -49,6 +55,7 @@ def score_answer(q: dict, sources: list, answer: str, refused: bool, check) -> d
     cited = {(s.source, s.madde) for s in sources if s.n in check.cited}
     row = {
         "refused": refused,
+        "contradictory": is_contradictory(answer),
         "expected_in_context": bool(exp & in_ctx) if exp else None,
         "cites_expected": bool(exp & cited) if exp and not refused else None,
         "citation_error": (not check.ok) if not refused else False,
@@ -77,6 +84,7 @@ def summarize_answers(rows: list[dict]) -> dict:
             "cevap_verdi": len(answered),
             "yanlis_ret_model": sum(r.get("false_refusal") == "model kaçırdı" for r in rs),
             "yanlis_ret_arama": sum(r.get("false_refusal") == "arama kaçırdı" for r in rs),
+            "celiskili": sum(r.get("contradictory", False) for r in answered),
             "citation_hata": sum(r["citation_error"] for r in answered),
             "citation_uyari": sum(r["citation_warning"] for r in answered),
             "beklenene_atif": sum(bool(r["cites_expected"]) for r in answered),
@@ -100,30 +108,31 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
         "",
         "## Cevaplı sorular",
         "",
-        "| Kategori | n | Cevap verdi | Yanlış ret (model) | Yanlış ret (arama) | Citation hatası | Citation uyarısı | Beklenen maddeye atıf |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Kategori | n | Cevap verdi | Yanlış ret (model) | Yanlış ret (arama) | Çelişkili | Citation hatası | Citation uyarısı | Beklenen maddeye atıf |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for c in [c for c in CATS if c in s] + ["TOPLAM"]:
         x = s[c]
         name = f"**{c}**" if c == "TOPLAM" else c
         L.append(f"| {name} | {x['n']} | {x['cevap_verdi']} | {x['yanlis_ret_model']} | {x['yanlis_ret_arama']} | "
-                 f"{x['citation_hata']} / {x['cevap_verdi']} | {x['citation_uyari']} / {x['cevap_verdi']} | "
+                 f"{x['celiskili']} | {x['citation_hata']} / {x['cevap_verdi']} | {x['citation_uyari']} / {x['cevap_verdi']} | "
                  f"{x['beklenene_atif']} / {x['cevap_verdi']} |")
     if "cevapsiz" in s:
         L += ["", "## Cevapsız sorular", "", f"Doğru ret: **{s['cevapsiz']['dogru_ret']} / {s['cevapsiz']['n']}**"]
     L += ["", "### Nasıl okunur", "",
           "- **Yanlış ret (model):** beklenen madde modele verilen 5 maddede vardı ama model reddetti. Prompt sorunu.",
           "- **Yanlış ret (arama):** beklenen madde 5 maddeye hiç girmedi. Model doğru davranıp reddetti, sorun aramada.",
+          "- **Çelişkili:** atıflı bir cevap verip bir yerde ret cümlesi de yazmış. Cevap verdi sayılır, ama kullanıcı için kafa karıştırıcı.",
           "- **Citation hatası:** bağlamda olmayan `[n]` ya da hiç atıf yok. **Uyarı:** anılan maddeye atıf yok ya da "
           "bağlam dışı bir madde anılıyor (masum olabilir, elle bak).",
           "- İçerik doğruluğu (cevap `answer_hint` ile uyuşuyor mu) henüz ölçülmüyor. Aşağıdaki cevaplara elle bak.",
           "", "## Sorunlu cevaplar", ""]
-    bad = [r for r in rows if r.get("false_refusal") or r["citation_error"] or r["citation_warning"]
+    bad = [r for r in rows if r.get("false_refusal") or r["citation_error"] or r["citation_warning"] or r.get("contradictory")
            or (r["category"] == "cevapsiz" and not r["refused"])]
     if not bad:
         L.append("Yok.")
     for r in bad:
-        tag = r.get("false_refusal") or ("cevapsız ama cevap verdi" if r["category"] == "cevapsiz" and not r["refused"] else "")
+        tag = r.get("false_refusal") or ("çelişkili" if r.get("contradictory") else "") or ("cevapsız ama cevap verdi" if r["category"] == "cevapsiz" and not r["refused"] else "")
         exp = ", ".join(f"{e['source'].split('_')[0]} {e['madde']}" for e in r["expected"]) or "yok"
         ctx = ", ".join(f"[{s['n']}] {s['source'].split('_')[0]} {s['madde']}" for s in r["sources"])
         L += [f"### {r['id']} ({r['category']}) {tag}", "",
@@ -137,16 +146,54 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
 
 # ---------- çalıştırma ----------
 
+def write(out: Path, meta: dict, rows: list[dict]) -> dict:
+    summary = summarize_answers(rows)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "metrics.json").write_text(json.dumps({"meta": meta, "summary": summary}, ensure_ascii=False, indent=2),
+                                      encoding="utf-8")
+    (out / "answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                                       encoding="utf-8")
+    (out / "rapor.md").write_text(render(meta, summary, rows), encoding="utf-8")
+    t = summary.get("TOPLAM", {})
+    print(f"{meta['name']}: cevap {t.get('cevap_verdi')}/{t.get('n')} (çelişkili {t.get('celiskili')}), "
+          f"yanlış ret model {t.get('yanlis_ret_model')} arama {t.get('yanlis_ret_arama')}, "
+          f"citation hata {t.get('citation_hata')}, doğru ret {summary.get('cevapsiz', {}).get('dogru_ret')}/"
+          f"{summary.get('cevapsiz', {}).get('n')} -> {out}/")
+    return summary
+
+
+def rescore(name: str) -> None:
+    """Kaydedilmiş cevapları güncel kurallarla yeniden puanlar (LLM çağrısı yok)."""
+    out = RESULTS / name
+    meta = json.loads((out / "metrics.json").read_text(encoding="utf-8"))["meta"]
+    rows = [json.loads(l) for l in (out / "answers.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    for r in rows:
+        sources = [Source(s["n"], s["source"], s["madde"], "") for s in r["sources"]]
+        refused = is_refusal(r["answer"])
+        c = check(r["answer"], sources, refused)
+        for k in ("false_refusal",):
+            r.pop(k, None)
+        r["cited"] = c.cited
+        r.update(score_answer(r, sources, r["answer"], refused, c))
+    meta["rescored"] = date.today().isoformat()
+    write(out, meta, rows)
+
+
 def main() -> None:
     from app.answer import ask
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True, help="ör. day2_answers_dense_v1")
+    ap.add_argument("--name", help="ör. day2_answers_dense_v1")
+    ap.add_argument("--rescore", metavar="AD", help="kaydedilmiş çalıştırmayı LLM'siz yeniden puanla")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--prompt", default=settings.prompt_version)
     ap.add_argument("--collection", default=settings.collection)
     ap.add_argument("--only", default=None, help="virgülle soru id'leri (hızlı deneme için)")
     a = ap.parse_args()
+    if a.rescore:
+        return rescore(a.rescore)
+    if not a.name:
+        ap.error("--name gerekli")
 
     raw = GOLDEN.read_bytes()
     golden = [json.loads(l) for l in raw.decode("utf-8").splitlines() if l.strip()]
@@ -170,20 +217,7 @@ def main() -> None:
             "collection": a.collection, "prompt": a.prompt, "model": settings.llm_model,
             "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
             "subset": a.only, "seconds": round(time.time() - t0, 1)}
-    summary = summarize_answers(rows)
-
-    out = RESULTS / a.name
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "metrics.json").write_text(json.dumps({"meta": meta, "summary": summary}, ensure_ascii=False, indent=2),
-                                      encoding="utf-8")
-    (out / "answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
-                                       encoding="utf-8")
-    (out / "rapor.md").write_text(render(meta, summary, rows), encoding="utf-8")
-
-    t = summary.get("TOPLAM", {})
-    print(f"{a.name}: cevap {t.get('cevap_verdi')}/{t.get('n')}, yanlış ret model {t.get('yanlis_ret_model')} "
-          f"arama {t.get('yanlis_ret_arama')}, citation hata {t.get('citation_hata')}, "
-          f"doğru ret {summary.get('cevapsiz', {}).get('dogru_ret')}/{summary.get('cevapsiz', {}).get('n')} -> {out}/")
+    write(RESULTS / a.name, meta, rows)
 
 
 if __name__ == "__main__":

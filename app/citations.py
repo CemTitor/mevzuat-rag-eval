@@ -20,8 +20,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-# "[1]", "[2, 3]" ve bent harfli "[1a]" (model bazen bendi de yazıyor; [1a] -> 1)
-_CITE = re.compile(r"\[(\d+[a-zçğıöşü]?(?:\s*,\s*\d+[a-zçğıöşü]?)*)\]")
+# "[1]", "[2, 3]", bent harfli "[1a]" (-> 1) ve prompt v2'nin "[K1]", "[K1, K3]" biçimi (-> 1, 3)
+_CITE = re.compile(r"\[((?:K\s*)?\d+[a-zçğıöşü]?(?:\s*,\s*(?:K\s*)?\d+[a-zçğıöşü]?)*)\]", re.IGNORECASE)
 # "Madde 12", "MADDE 21", "md. 7", "12. madde", "21 inci madde", "13'üncü maddeye"
 _MENTION = re.compile(
     r"\b(?:madde|md\.?)\s*(\d+)\b|\b(\d+)\s*(?:\.|['’]?\s*[ıiuü]nc[ıiuü])?\s*madde",
@@ -34,7 +34,7 @@ def numbers_in(text: str) -> list[int]:
     out: list[int] = []
     for group in _CITE.findall(text):
         for part in group.split(","):
-            n = int(re.match(r"\s*(\d+)", part).group(1))
+            n = int(re.match(r"\s*(?:K\s*)?(\d+)", part, re.IGNORECASE).group(1))
             if n not in out:
                 out.append(n)
     return out

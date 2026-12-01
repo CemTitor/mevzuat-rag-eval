@@ -27,7 +27,7 @@ if __name__ == "__main__":
             print("     " + s.text[:400].replace("\n", " ") + "\n")
     print(f"\n* = cevapta atıf yapılan · ret: {r.refused} · prompt {r.prompt_version} · {r.model} · "
           f"{r.retriever} · arama {r.seconds['retrieve']} sn, üretim {r.seconds['generate']} sn")
-    issues = r.check.issues()
-    print("Citation doğrulama: " + ("temiz" if not issues else ""))
+    issues = r.issues()
+    print("Doğrulama: " + ("temiz" if not issues else ""))
     for level, msg in issues:
         print(f"  {level.upper()}: {msg}")

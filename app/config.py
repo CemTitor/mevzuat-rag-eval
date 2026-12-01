@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     embed_model: str = "bge-m3"          # çok dilli, 1024 boyut, Türkçe'de iyi
     embed_dim: int = 1024
     llm_model: str = "qwen2.5:7b-instruct"
-    prompt_version: str = "v1"
+    prompt_version: str = "v2"
     chunks_path: str = "data/chunks.jsonl"
 
 

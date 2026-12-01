@@ -38,7 +38,10 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def list_runs() -> list[str]:
-    return sorted(p.parent.name for p in RESULTS.glob("*/metrics.json"))
+    """Yalnızca arama (retrieval) çalıştırmaları. Cevap eval'leri (scripts/run_answers.py) farklı
+    metrik taşır (recall yok) ve per_question.jsonl yerine answers.jsonl yazar; burada atlanır."""
+    return sorted(p.parent.name for p in RESULTS.glob("*/metrics.json")
+                  if (p.parent / "per_question.jsonl").exists())
 
 
 @st.cache_data
@@ -79,7 +82,9 @@ def tab_ask() -> None:
         c1, c2 = st.columns(2)
         method = c1.selectbox("Arama yöntemi", _retrievers())
         prompts = sorted(p.stem for p in (ROOT / "prompts" / "answer").glob("*.yaml"))
-        version = c2.selectbox("Prompt", prompts)
+        from app.config import settings
+        version = c2.selectbox("Prompt", prompts, index=prompts.index(settings.prompt_version)
+                               if settings.prompt_version in prompts else 0)
         go = st.form_submit_button("Sor", type="primary")
     if go and q.strip():
         try:
@@ -100,11 +105,11 @@ def tab_ask() -> None:
 
     (st.warning if r.refused else st.success)("Model cevap vermeyi reddetti." if r.refused else "Cevap")
     st.markdown(r.answer)
-    issues = r.check.issues() if r.check else []
+    issues = r.issues()
     for level, msg in issues:
-        (st.error if level == "hata" else st.warning)(f"Citation {level}: {msg}")
+        (st.error if level == "hata" else st.warning)(f"{level.capitalize()}: {msg}")
     if not issues:
-        st.caption("Citation doğrulama: temiz (`app/citations.py`)")
+        st.caption("Doğrulama: temiz (`app/citations.py`)")
     st.caption(f"`{r.retriever}` · prompt `{r.prompt_version}` · `{r.model}` · "
                f"arama {r.seconds['retrieve']} sn · üretim {r.seconds['generate']} sn")
 

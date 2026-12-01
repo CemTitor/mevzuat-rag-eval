@@ -6,13 +6,13 @@
 
 ## Cevaplı sorular
 
-| Kategori | n | Cevap verdi | Yanlış ret (model) | Yanlış ret (arama) | Citation hatası | Citation uyarısı | Beklenen maddeye atıf |
-|---|---|---|---|---|---|---|---|
-| tek_madde | 15 | 15 | 0 | 0 | 1 / 15 | 1 / 15 | 15 / 15 |
-| kelime_kesin | 8 | 7 | 0 | 1 | 0 / 7 | 0 / 7 | 7 / 7 |
-| parafraz | 7 | 5 | 2 | 0 | 0 / 5 | 0 / 5 | 5 / 5 |
-| cok_madde | 5 | 5 | 0 | 0 | 1 / 5 | 0 / 5 | 5 / 5 |
-| **TOPLAM** | 35 | 32 | 2 | 1 | 2 / 32 | 1 / 32 | 32 / 32 |
+| Kategori | n | Cevap verdi | Yanlış ret (model) | Yanlış ret (arama) | Çelişkili | Citation hatası | Citation uyarısı | Beklenen maddeye atıf |
+|---|---|---|---|---|---|---|---|---|
+| tek_madde | 15 | 15 | 0 | 0 | 0 | 1 / 15 | 1 / 15 | 15 / 15 |
+| kelime_kesin | 8 | 7 | 0 | 1 | 0 | 0 / 7 | 0 / 7 | 7 / 7 |
+| parafraz | 7 | 5 | 2 | 0 | 0 | 0 / 5 | 0 / 5 | 5 / 5 |
+| cok_madde | 5 | 5 | 0 | 0 | 0 | 1 / 5 | 0 / 5 | 5 / 5 |
+| **TOPLAM** | 35 | 32 | 2 | 1 | 0 | 2 / 32 | 1 / 32 | 32 / 32 |
 
 ## Cevapsız sorular
 
@@ -22,6 +22,7 @@ Doğru ret: **5 / 5**
 
 - **Yanlış ret (model):** beklenen madde modele verilen 5 maddede vardı ama model reddetti. Prompt sorunu.
 - **Yanlış ret (arama):** beklenen madde 5 maddeye hiç girmedi. Model doğru davranıp reddetti, sorun aramada.
+- **Çelişkili:** atıflı bir cevap verip bir yerde ret cümlesi de yazmış. Cevap verdi sayılır, ama kullanıcı için kafa karıştırıcı.
 - **Citation hatası:** bağlamda olmayan `[n]` ya da hiç atıf yok. **Uyarı:** anılan maddeye atıf yok ya da bağlam dışı bir madde anılıyor (masum olabilir, elle bak).
 - İçerik doğruluğu (cevap `answer_hint` ile uyuşuyor mu) henüz ölçülmüyor. Aşağıdaki cevaplara elle bak.
 

@@ -84,9 +84,13 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik doğruluğu henüz ölçülmüyor (Gün 4.4).
 
-| Gün | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
-|---|---|---|---|---|---|---|---|---|---|
-| 2 | `day2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
+| Gün | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Çelişkili | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 | `day2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 0 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
+| 2 | `day2_answers_dense_v2` | dense / qwen2.5:7b / **v2** | 40 / `c7866ff604` | 33 | 1 / 1 | **3** | **0 / 33** | 32 / 33 | 5 | 15.9 sn* |
+| 2 | `day2_answers_dense_v3` | dense / qwen2.5:7b / v3 | 40 / `c7866ff604` | 30 | 4 / 1 | 0 | 2 / 30 | 26 / 30 | 5 | 15.2 sn* |
+
+\* Süreler farklı makine yükünde ölçüldü, karşılaştırılamaz. v1 aynı yükteki ilk çalıştırmasında 16.1 sn idi, yani v2 belirgin şekilde yavaş değil.
 
 ### Gün 2 bulguları (cevap)
 
@@ -96,6 +100,20 @@ Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik do
   - p04, p05 (model kaçırdı): doğru madde bağlamdaydı ama model reddetti. Parafraz sorularda v1 prompt'u fazla temkinli.
 - **Citation hatası 2/32:** c01 `[11]`, t12 `[11a]`. İkisi de aynı hata: model madde numarasını (Madde 11) bağlam numarası sanmış. Prompt v2'nin hedefi.
 - **Cevap veren 32 sorunun hepsi beklenen maddeye atıf yapıyor.**
+- **Prompt v2 (atıf etiketi + ret kuralları):**
+  - Hedeflenen hata çözüldü: citation hatası 2 → **0**. c01 ve t12 artık doğru kaynağa atıf yapıyor.
+  - Sadece kural yazmak yetmedi. "Madde numarasını köşeli paranteze yazma" kuralı eklenince model bu kez "(Madde 11)" yazıp `[n]`'yi atladı ya da yine `[13]` yazdı. Çözüm yapısaldı: kaynak etiketi `[1]` yerine `[K1]` oldu, harf kaynak numarasını madde numarasından ayırıyor.
+  - Yanlış ret (model) 2 → 1: p05 düzeldi, p04 hâlâ reddediliyor. p04 için özel kural yazılmadı (tek soruya göre ayar = overfitting).
+  - **Yeni hata türü, çelişkili cevap: 0 → 3** (t13, c02, c04). Model atıflı bir cevap verip bir yerde "cevabı bulunamadı" da yazıyor. Muhtemel sebep v2'nin daha uzun ret kuralı ("benzer kelime yetmez"). Bir prompt değişikliği bir hatayı düzeltirken yenisini doğurdu.
+  - k06'da yanlış kaynağa atıf: "Madde 16" diyor ama M16'yı değil M28'i (`[K2]`) gösteriyor. Uyarı olarak yakalandı.
+  - Cevapsız 5/5 doğru ret iki sürümde de korundu.
+  - **Ölçüm düzeltmesi:** v2 çıktıları, eski "ret" tanımının yanlış olduğunu gösterdi (ret cümlesi geçen her cevap ret sayılıyordu, t13 ve c04 atıflı cevap olduğu halde ret sayıldı). Yeni tanım: ret = ret cümlesi var ve hiç atıf yok; atıf + ret cümlesi = çelişkili. İki çalıştırma da LLM'i tekrar çağırmadan yeniden puanlandı (`--rescore`); v1'in sayıları değişmedi.
+- **Prompt v3 (v2 + "ya cevap ya ret" kuralı) geri gitti:**
+  - Çelişkili cevap 3 → 0, ama model sorunu başka yere taşıdı: yanlış ret (model) 1 → **4** (t04, p01, c02, p04), citation hatası 0 → 2 (p07, c04'te `[K]` yok, sadece "Madde 11"), beklenen maddeye atıf 32/33 → 26/30.
+  - p01'de içerik de bozuldu: v1 ve v2 "evet, pazarlık usulüyle alabilir" derken v3 "hayır, alamaz" dedi (elle bakıldı, içerik doğruluğu henüz otomatik ölçülmüyor).
+  - Ders: 7B modelde her yeni kural bir belirtiyi düzeltip başka bir yerde yeni hata doğuruyor. Prompt uzadıkça model kurallar arasında dengeyi kaybediyor.
+  - Ölçüm notu: v3 bazen sabit ret cümlesi yerine kendi kelimeleriyle reddetti ("hüküm bulunmadığından cevap verilemeyecek", "... hakkında hüküm yok"). Ret tespiti atıfsız cevapta bu kalıpları da kapsayacak şekilde genişletildi ve üç sürüm de yeniden puanlandı; v1 ve v2'nin sayıları değişmedi.
+- **Karar (Gün 2 sonu):** Üç sürüm içinde en iyisi **v2** (citation hatası 0, en az yanlış ret). Kalan sorunu (çelişkili cevap) prompt'la değil kodla ele almak daha güvenilir: atıflı cevaptaki ret cümlesini kullanıcıya uyarı olarak göstermek. **Uygulandı:** varsayılan prompt artık v2 (`.env`, `.env.example`, `app/config.py`). Çelişkili cevapta `Answer.issues()` bir uyarı ekliyor; uyarı `scripts/ask.py` ve arayüzde görünüyor (t13'te denendi).
 - **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
 - **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
 
