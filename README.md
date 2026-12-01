@@ -113,18 +113,39 @@ Mevzuat PDF'leri repoda yok. Şu dosyaları `data/raw/` altına koy (kanunlar ka
 uv run python -m scripts.ingest                          # parçala, embed et, Qdrant'a yaz
 uv run python -m scripts.search "Açık ihale usulü nedir?" -k 5
 uv run python -m scripts.run_eval --name day1_dense --retriever dense
+uv run python -m scripts.ask "Bilgi edinme başvurusu kaç gün içinde cevaplanır?"
+uv run python -m scripts.run_answers --name day2_answers_dense_v2 --prompt v2
 uv run --group ui streamlit run ui/app.py                # arayüz
+uv run uvicorn app.api:app --port 8000                   # HTTP API, belgeler: /docs
 uv run pytest
 ```
 
-API, MCP server ve Kubernetes komutları ilgili günler bitince buraya eklenecek. 🔄
+API örnekleri:
+
+```bash
+curl localhost:8000/health
+curl -X POST localhost:8000/search -H 'Content-Type: application/json' -d '{"question":"Açık ihale usulü nedir?","n":3}'
+curl -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"question":"Bilgi edinme başvurusu kaç gün içinde cevaplanır?"}'
+curl localhost:8000/metrics
+```
+
+| Uç nokta | Ne yapar |
+|---|---|
+| `GET /health` | Ollama ve Qdrant'a erişimi tek tek kontrol eder; biri bozuksa 503 |
+| `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, bm25_f5, hybrid, *_rerank) |
+| `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`) |
+| `GET /metrics` | Prometheus: istek sayısı/süresi, arama ve üretim süreleri, ret / çelişkili / citation hatası sayaçları |
+
+Girdi doğrulama: soru 1-1000 karakter, `n` en çok 20, `prompt_version` ve koleksiyon adı serbest metin değil (dosya yoluna dönüştükleri için `../` hilelerine kapalı). Hatalı girdi 422, bağımlı servis hatası 503.
+
+MCP server ve Kubernetes komutları ilgili günler bitince buraya eklenecek. 🔄
 
 ## Proje yapısı
 
 | Yol | İçerik |
 |---|---|
-| `app/` | Ayarlar, embedding, madde bazlı chunker |
-| `scripts/` | `ingest`, `search`, `run_eval`, `review_eval` |
+| `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), HTTP API (`api`) |
+| `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `review_eval`, `difficulty` |
 | `eval/` | `golden.jsonl` (40 soru) ve hazırlama kuralları |
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları |
