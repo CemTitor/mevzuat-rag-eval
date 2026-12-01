@@ -306,25 +306,84 @@ def _star_best(best: float):
 
 # ---------- sekme 4: soru seti ----------
 
+def _run_label(name: str) -> str:
+    """day2_dense_rerank_clean -> dense_rerank (sütun başlığı kısa olsun)."""
+    for pre in ("day1_", "day2_", "day3_", "day4_", "day5_"):
+        name = name.removeprefix(pre)
+    return name.removesuffix("_clean") + (" (dipnotlu)" if name == "dense" else "")
+
+
+def _fmt_ranks(ranks: list) -> str:
+    return ", ".join("–" if x is None else str(x) for x in ranks)
+
+
 def tab_golden() -> None:
+    from scripts.difficulty import CLASSES, difficulty_table, golden_hash, load_runs
+
     st.subheader("Soru seti")
     rows = read_jsonl(GOLDEN)
+    runs = load_runs()
+    diff = {d["id"]: d for d in difficulty_table(runs)}
+
+    counts = pd.Series([d["class"] for d in diff.values()]).value_counts()
+    legend = sorted(CLASSES.items(), key=lambda kv: kv[1][0])
+    cols = st.columns(len(legend))
+    for col, (name, (_, icon, desc)) in zip(cols, legend):
+        col.metric(f"{icon} {name}", int(counts.get(name, 0)), help=desc)
+    with st.expander("Zorluk nasıl hesaplanıyor?"):
+        st.markdown(
+            f"Her soru, aynı soru setiyle (hash `{golden_hash()}`) koşulmuş **{len(runs)} çalıştırmanın** "
+            "hepsindeki sonucuna göre sınıflanır. Bir çalıştırmada soru *bulundu* sayılır: beklenen maddelerin "
+            "**hepsi ilk 5'te**. Yöntemler aileye ayrılır: anlam (`dense*`), kelime (`bm25*`), hibrit.\n\n"
+            + "\n".join(f"- {icon} **{name}**: {desc}" for name, (_, icon, desc) in legend)
+            + "\n\nSınıflar yukarıdan aşağı kontrol edilir: önce *herkes buldu mu* (kolay / sıralama zor), "
+            "sonra *bir aile tamamen buldu mu* (anlam / kelime gerekir), sonra *çoğu kaçırdı mı* (zor). "
+            "Tablodaki yöntem sütunları beklenen maddenin sırasıdır (– = ilk 20'de yok, 1-5 yeşil).\n\n"
+            "Terminalden: `uv run python -m scripts.difficulty`")
+
+    run_cols = {name: _run_label(name) for name in runs}
     df = pd.DataFrame([{
-        "id": r["id"], "kategori": r["category"], "köken": r.get("origin"),
-        "soru": r["question"],
+        "zorluk": f"{CLASSES[diff[r['id']]['class']][1]} {diff[r['id']]['class']}",
+        "id": r["id"], "kategori": r["category"], "soru": r["question"],
         "beklenen": ", ".join(short(e["source"], e["madde"]) for e in r["expected"]),
-        "ipucu": r.get("answer_hint"),
-    } for r in rows])
-    c1, c2 = st.columns(2)
-    cats = c1.multiselect("Kategori ", sorted(df["kategori"].unique()))
-    text = c2.text_input("Ara", placeholder="soru veya ipucunda geçen kelime")
+        "ilk 5'te": diff[r["id"]]["found"],
+        "ort. MRR": diff[r["id"]]["mean_rr"],
+        **{label: _fmt_ranks(diff[r["id"]]["ranks"][name]) if name in diff[r["id"]]["ranks"] else ""
+           for name, label in run_cols.items()},
+        "köken": r.get("origin"), "ipucu": r.get("answer_hint"),
+        "_order": CLASSES[diff[r["id"]]["class"]][0],
+    } for r in rows]).sort_values(["_order", "ort. MRR", "id"]).drop(columns="_order")
+
+    c1, c2, c3 = st.columns([2, 2, 3])
+    classes = c1.multiselect("Zorluk", [f"{icon} {name}" for name, (_, icon, _) in legend])
+    cats = c2.multiselect("Kategori ", sorted(df["kategori"].unique()))
+    text = c3.text_input("Ara", placeholder="soru veya ipucunda geçen kelime")
+    if classes:
+        df = df[df["zorluk"].isin(classes)]
     if cats:
         df = df[df["kategori"].isin(cats)]
     if text:
         mask = df["soru"].str.contains(text, case=False, na=False) | df["ipucu"].str.contains(text, case=False, na=False)
         df = df[mask]
-    st.caption(f"{len(df)} / {len(rows)} soru · düzenleme için `eval/golden.jsonl` (hash değişir, eski çalıştırmalar yeniden koşulmalı)")
-    st.dataframe(df, width="stretch", hide_index=True)
+    st.caption(f"{len(df)} / {len(rows)} soru · en zordan kolaya sıralı · "
+               "düzenleme için `eval/golden.jsonl` (hash değişir, eski çalıştırmalar yeniden koşulmalı)")
+
+    def rank_color(v: str) -> str:
+        """Yeşil: hepsi ilk 5'te ve biri 1. sırada · sarı: ilk 5'te ama 1. değil · kırmızı: ilk 5 dışında."""
+        if not v:
+            return ""
+        parts = v.split(", ")
+        if "–" in parts or max(int(x) for x in parts) > 5:
+            return "background-color: rgba(231, 76, 60, 0.30)"
+        if "1" in parts:
+            return "background-color: rgba(46, 204, 113, 0.30)"
+        return "background-color: rgba(241, 196, 15, 0.25)"
+
+    styled = df.style.map(rank_color, subset=list(run_cols.values())).format({"ort. MRR": lambda v: "" if pd.isna(v) else f"{v:.2f}"})
+    st.dataframe(styled, width="stretch", hide_index=True, column_config={
+        "soru": st.column_config.TextColumn(width="medium"),
+        "ipucu": st.column_config.TextColumn(width="small"),
+    })
 
 
 st.title("⚖️ Mevzuat Asistanı")
