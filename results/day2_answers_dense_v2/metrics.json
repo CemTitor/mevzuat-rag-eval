@@ -25,13 +25,13 @@
     },
     "TOPLAM": {
       "n": 35,
-      "cevap_verdi": 33,
-      "yanlis_ret_model": 1,
+      "cevap_verdi": 32,
+      "yanlis_ret_model": 2,
       "yanlis_ret_arama": 1,
-      "celiskili": 3,
+      "celiskili": 2,
       "citation_hata": 0,
       "citation_uyari": 4,
-      "beklenene_atif": 32
+      "beklenene_atif": 31
     },
     "kelime_kesin": {
       "n": 8,
@@ -55,13 +55,13 @@
     },
     "cok_madde": {
       "n": 5,
-      "cevap_verdi": 5,
-      "yanlis_ret_model": 0,
+      "cevap_verdi": 4,
+      "yanlis_ret_model": 1,
       "yanlis_ret_arama": 0,
-      "celiskili": 2,
+      "celiskili": 1,
       "citation_hata": 0,
       "citation_uyari": 1,
-      "beklenene_atif": 5
+      "beklenene_atif": 4
     },
     "cevapsiz": {
       "n": 5,

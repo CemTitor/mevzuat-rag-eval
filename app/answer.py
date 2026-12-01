@@ -91,24 +91,37 @@ def parse_citations(text: str) -> list[int]:
 # Prompt'taki sabit ret cümlesi + modelin kendi kelimeleriyle yazdığı ret kalıpları
 # (v3 c02: "Bağlamda ... hüküm bulunmadığından, cevap verilemeyecek."). Kalıp tek başına yetmez:
 # is_refusal ayrıca hiç atıf olmamasını şart koşar.
-_REFUSAL_PATTERNS = ("cevabı bulunamadı", "cevap verileme", "hüküm bulunmadığı", "hüküm bulunmamakta",
-                    "hakkında hüküm yok")  # v3 k07: tek cümlelik, atıfsız "... hakkında hüküm yok."
+_REFUSAL_PATTERNS = (
+    re.compile(r"cevabı[^.\n]{0,40}bulunamadı"),   # tuzak v1 u06: "cevabı mevzuat metinlerinde bulunamadı"
+    re.compile(r"cevap verileme"),
+    re.compile(r"hüküm bulunma(dığı|makta)"),
+    re.compile(r"hakkında hüküm yok"),              # v3 k07: tek cümlelik, atıfsız "... hakkında hüküm yok."
+)
 
 
 def has_refusal_phrase(text: str) -> bool:
     low = text.lower()
-    return any(p in low for p in _REFUSAL_PATTERNS)
+    return any(p.search(low) for p in _REFUSAL_PATTERNS)
+
+
+def _first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?])\s|\n", text.strip(), maxsplit=1)[0]
 
 
 def is_refusal(text: str) -> bool:
-    """Gerçek ret: ret cümlesi var ve hiç atıf yok. Atıflı cevap + ret cümlesi ret DEĞİL, çelişkili cevaptır
-    (v2 bazen kısmi cevap verip sonuna ret cümlesi ekledi: t13, c04)."""
-    return has_refusal_phrase(text) and not numbers_in(text)
+    """Ret iki biçimde:
+    - atıfsız ret cümlesi;
+    - gerekçeli ret: cevap ret cümlesiyle BAŞLAR, arkasındaki atıflar neden cevap olmadığını açıklar
+      (tuzak setinde v2 u04: "...bulunamadı. [K2] madde 17 fesadı düzenliyor ama süre yok").
+    Önce bilgi verip SONRA ret cümlesi yazan cevap ret değildir, çelişkilidir (v2 t13, c04)."""
+    if not has_refusal_phrase(text):
+        return False
+    return not numbers_in(text) or has_refusal_phrase(_first_sentence(text))
 
 
 def is_contradictory(text: str) -> bool:
-    """Hem atıflı cevap hem ret cümlesi: kullanıcı 'cevap var mı yok mu' anlayamaz."""
-    return has_refusal_phrase(text) and bool(numbers_in(text))
+    """Atıflı bilgi verip bir yerde de ret cümlesi yazan cevap: kullanıcı 'cevap var mı yok mu' anlayamaz."""
+    return has_refusal_phrase(text) and bool(numbers_in(text)) and not is_refusal(text)
 
 
 def ollama_chat(messages: list[dict], options: dict) -> str:

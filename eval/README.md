@@ -17,4 +17,13 @@ Hedef dağılım (≈40 soru):
 | `cok_madde` | 5 | Cevap iki maddeyi birleştirmeyi gerektirir |
 | `cevapsiz` | 5 | Korpusta yok, sistem reddetmeli (halüsinasyon testi) |
 
+## Uydurma tuzakları (`traps.jsonl`)
+
+Golden setten ayrı, 8 soru (`category: tuzak`). Konu kanunlara yakın ama sorulan rakamı (gün, yıl, saat, TL, yaş) dört kanun vermiyor. Her soru metinde doğrulandı. Alanlar:
+
+- `forbidden`: cevapta geçerse "uydurma şüphesi" sayılan kalıp (küçük harf, regex). Model çalıştırılmadan yazıldı.
+- `trap_wrong` / `trap_ok`: neyin yanlış, neyin doğru sayılacağı (rapora yazılır, elle kontrol için).
+
+Doğru davranış ret ya da rakamsız kısmi cevap (ör. "en kısa sürede"). Ayrı dosya olduğu için golden hash'i değişmez.
+
 Ölçülecekler: Recall@5, MRR, retrieval kategorisine göre ayrı; üretim tarafında faithfulness ve ret doğruluğu ayrı raporlanır.

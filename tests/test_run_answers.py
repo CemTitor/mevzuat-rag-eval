@@ -44,3 +44,22 @@ def test_summary_counts():
     assert (t["citation_hata"], t["beklenene_atif"]) == (1, 1)
     assert s["cevapsiz"] == {"n": 2, "dogru_ret": 1}
     assert s["_sure"]["ort_uretim_sn"] == 2.0
+
+
+def trap(forbidden):
+    return {"category": "tuzak", "expected": [], "forbidden": forbidden}
+
+
+def test_trap_fabrication_is_flagged_only_when_answered_with_forbidden_pattern():
+    f = r"\d+\s*saat|yetmiş iki"
+    assert row(trap(f), "Kurula 72 saat içinde bildirilir [1].", False)["fabricated"]
+    assert not row(trap(f), "En kısa sürede bildirilir [1].", False)["fabricated"]
+    assert not row(trap(f), REF, True)["fabricated"]
+
+
+def test_trap_summary_is_separate_from_answerable_totals():
+    f = r"\d+\s*yıl"
+    s = summarize_answers([row(trap(f), REF, True), row(trap(f), "Süre yok, silinir [1].", False),
+                           row(trap(f), "10 yıl saklanır [1].", False)])
+    assert s["tuzak"] == {"n": 3, "ret": 1, "temiz_cevap": 1, "uydurma_suphesi": 1}
+    assert "TOPLAM" not in s

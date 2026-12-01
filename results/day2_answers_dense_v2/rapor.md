@@ -11,8 +11,8 @@
 | tek_madde | 15 | 15 | 0 | 0 | 1 | 0 / 15 | 1 / 15 | 15 / 15 |
 | kelime_kesin | 8 | 7 | 0 | 1 | 0 | 0 / 7 | 2 / 7 | 6 / 7 |
 | parafraz | 7 | 6 | 1 | 0 | 0 | 0 / 6 | 0 / 6 | 6 / 6 |
-| cok_madde | 5 | 5 | 0 | 0 | 2 | 0 / 5 | 1 / 5 | 5 / 5 |
-| **TOPLAM** | 35 | 33 | 1 | 1 | 3 | 0 / 33 | 4 / 33 | 32 / 33 |
+| cok_madde | 5 | 4 | 1 | 0 | 1 | 0 / 4 | 1 / 4 | 4 / 4 |
+| **TOPLAM** | 35 | 32 | 2 | 1 | 2 | 0 / 32 | 4 / 32 | 31 / 32 |
 
 ## Cevapsız sorular
 
@@ -96,7 +96,7 @@ Doğru ret: **5 / 5**
 
 > Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı.
 
-### c02 (cok_madde) çelişkili
+### c02 (cok_madde) model kaçırdı
 
 **Soru:** Hakkımdaki bilgiler için şirkete başvurdum ama cevap vermediler; ne kadar beklemeliyim ve sonra nereye şikâyet edebilirim?  
 **Beklenen:** 6698 MADDE 13, 6698 MADDE 14  

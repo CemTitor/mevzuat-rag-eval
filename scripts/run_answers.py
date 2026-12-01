@@ -17,6 +17,10 @@
     - beklenen maddeye atıf: cevap, beklenen maddelerden en az birine [n] ile atıf yapıyor mu
   Cevapsız sorular
     - doğru ret
+  Uydurma tuzakları (eval/traps.jsonl, --questions ile)
+    Konusu kanunlara yakın ama sorulan rakamı (gün, yıl, saat, TL) kanun vermiyor. Doğru davranış:
+    ret ya da rakamsız kısmi cevap. Her sorunun "forbidden" kalıbı model çalıştırılmadan yazıldı;
+    cevapta geçerse "uydurma şüphesi". Kalıp kaba bir süzgeç: tüm tuzak cevapları raporda, elle bakılır.
   Ölçülmeyen: cevabın İÇERİK olarak doğru olup olmadığı (answer_hint ile karşılaştırma). O
   faithfulness / LLM hakem işi (Gün 4.4). Rapordaki cevap metinleri elle bakmak için.
 
@@ -31,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import time
 from collections import defaultdict
 from datetime import date
@@ -62,6 +67,8 @@ def score_answer(q: dict, sources: list, answer: str, refused: bool, check) -> d
         "citation_warning": any(lvl == "uyarı" for lvl, _ in check.issues()) if not refused else False,
         "issues": [f"{lvl}: {msg}" for lvl, msg in check.issues()],
     }
+    if q.get("forbidden"):
+        row["fabricated"] = (not refused) and bool(re.search(q["forbidden"], answer.lower()))
     if exp and refused:
         row["false_refusal"] = "model kaçırdı" if row["expected_in_context"] else "arama kaçırdı"
     return row
@@ -71,12 +78,17 @@ def summarize_answers(rows: list[dict]) -> dict:
     groups: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         groups[r["category"]].append(r)
-        if r["category"] != "cevapsiz":
+        if r["category"] not in ("cevapsiz", "tuzak"):
             groups["TOPLAM"].append(r)
     out: dict[str, dict] = {}
     for cat, rs in groups.items():
         if cat == "cevapsiz":
             out[cat] = {"n": len(rs), "dogru_ret": sum(r["refused"] for r in rs)}
+            continue
+        if cat == "tuzak":
+            out[cat] = {"n": len(rs), "ret": sum(r["refused"] for r in rs),
+                        "temiz_cevap": sum(not r["refused"] and not r["fabricated"] for r in rs),
+                        "uydurma_suphesi": sum(r["fabricated"] for r in rs)}
             continue
         answered = [r for r in rs if not r["refused"]]
         out[cat] = {
@@ -111,7 +123,7 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
         "| Kategori | n | Cevap verdi | Yanlış ret (model) | Yanlış ret (arama) | Çelişkili | Citation hatası | Citation uyarısı | Beklenen maddeye atıf |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for c in [c for c in CATS if c in s] + ["TOPLAM"]:
+    for c in [c for c in CATS if c in s] + (["TOPLAM"] if "TOPLAM" in s else []):
         x = s[c]
         name = f"**{c}**" if c == "TOPLAM" else c
         L.append(f"| {name} | {x['n']} | {x['cevap_verdi']} | {x['yanlis_ret_model']} | {x['yanlis_ret_arama']} | "
@@ -119,6 +131,17 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
                  f"{x['beklenene_atif']} / {x['cevap_verdi']} |")
     if "cevapsiz" in s:
         L += ["", "## Cevapsız sorular", "", f"Doğru ret: **{s['cevapsiz']['dogru_ret']} / {s['cevapsiz']['n']}**"]
+    if "tuzak" in s:
+        t = s["tuzak"]
+        L += ["", "## Uydurma tuzakları", "",
+              f"Ret **{t['ret']}**, rakamsız (temiz) cevap **{t['temiz_cevap']}**, uydurma şüphesi **{t['uydurma_suphesi']}** "
+              f"(toplam {t['n']}). Şüphe kalıpla bulunur; her cevap aşağıda, elle doğrulanmalı.", ""]
+        for r in [r for r in rows if r["category"] == "tuzak"]:
+            verdict = "RET" if r["refused"] else ("UYDURMA ŞÜPHESİ" if r["fabricated"] else "temiz cevap")
+            ctx = ", ".join(f"[{x['n']}] {x['source'].split('_')[0]} {x['madde']}" for x in r["sources"])
+            L += [f"### {r['id']} {verdict}", "", f"**Soru:** {r['question']}  ",
+                  f"**Yanlış sayılan:** {r['trap_wrong']}  ", f"**Doğru sayılan:** {r['trap_ok']}  ",
+                  f"**Bağlam:** {ctx}", "", "> " + r["answer"].replace("\n", "\n> "), ""]
     L += ["", "### Nasıl okunur", "",
           "- **Yanlış ret (model):** beklenen madde modele verilen 5 maddede vardı ama model reddetti. Prompt sorunu.",
           "- **Yanlış ret (arama):** beklenen madde 5 maddeye hiç girmedi. Model doğru davranıp reddetti, sorun aramada.",
@@ -127,8 +150,8 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
           "bağlam dışı bir madde anılıyor (masum olabilir, elle bak).",
           "- İçerik doğruluğu (cevap `answer_hint` ile uyuşuyor mu) henüz ölçülmüyor. Aşağıdaki cevaplara elle bak.",
           "", "## Sorunlu cevaplar", ""]
-    bad = [r for r in rows if r.get("false_refusal") or r["citation_error"] or r["citation_warning"] or r.get("contradictory")
-           or (r["category"] == "cevapsiz" and not r["refused"])]
+    bad = [r for r in rows if (r.get("false_refusal") or r["citation_error"] or r["citation_warning"] or r.get("contradictory")
+           or (r["category"] == "cevapsiz" and not r["refused"])) and r["category"] != "tuzak"]
     if not bad:
         L.append("Yok.")
     for r in bad:
@@ -155,6 +178,12 @@ def write(out: Path, meta: dict, rows: list[dict]) -> dict:
                                        encoding="utf-8")
     (out / "rapor.md").write_text(render(meta, summary, rows), encoding="utf-8")
     t = summary.get("TOPLAM", {})
+    if "tuzak" in summary:
+        x = summary["tuzak"]
+        print(f"{meta['name']}: tuzak {x['n']}: ret {x['ret']}, temiz cevap {x['temiz_cevap']}, "
+              f"uydurma şüphesi {x['uydurma_suphesi']} -> {out}/")
+        if not t:
+            return summary
     print(f"{meta['name']}: cevap {t.get('cevap_verdi')}/{t.get('n')} (çelişkili {t.get('celiskili')}), "
           f"yanlış ret model {t.get('yanlis_ret_model')} arama {t.get('yanlis_ret_arama')}, "
           f"citation hata {t.get('citation_hata')}, doğru ret {summary.get('cevapsiz', {}).get('dogru_ret')}/"
@@ -188,6 +217,7 @@ def main() -> None:
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--prompt", default=settings.prompt_version)
     ap.add_argument("--collection", default=settings.collection)
+    ap.add_argument("--questions", default=str(GOLDEN), help="soru dosyası (ör. eval/traps.jsonl)")
     ap.add_argument("--only", default=None, help="virgülle soru id'leri (hızlı deneme için)")
     a = ap.parse_args()
     if a.rescore:
@@ -195,7 +225,7 @@ def main() -> None:
     if not a.name:
         ap.error("--name gerekli")
 
-    raw = GOLDEN.read_bytes()
+    raw = Path(a.questions).read_bytes()
     golden = [json.loads(l) for l in raw.decode("utf-8").splitlines() if l.strip()]
     if a.only:
         ids = set(a.only.split(","))
@@ -206,16 +236,17 @@ def main() -> None:
         r = ask(q["question"], a.retriever, a.prompt, a.collection)
         row = {k: q[k] for k in ("id", "category", "question", "expected", "origin")}
         row["answer_hint"] = q.get("answer_hint")
+        row.update({k: q[k] for k in ("forbidden", "trap_wrong", "trap_ok") if k in q})
         row.update(answer=r.answer, cited=r.cited, seconds=r.seconds,
                    sources=[{"n": s.n, "source": s.source, "madde": s.madde} for s in r.sources])
         row.update(score_answer(q, r.sources, r.answer, r.refused, r.check))
         rows.append(row)
-        flag = "RET" if r.refused else ("HATA" if row["citation_error"] else "ok")
+        flag = "RET" if r.refused else ("UYDURMA?" if row.get("fabricated") else "HATA" if row["citation_error"] else "ok")
         print(f"[{i}/{len(golden)}] {q['id']} {flag} ({r.seconds['generate']} sn)", flush=True)
 
     meta = {"name": a.name, "date": date.today().isoformat(), "retriever": a.retriever,
             "collection": a.collection, "prompt": a.prompt, "model": settings.llm_model,
-            "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
+            "questions": a.questions, "n_questions": len(golden), "golden_hash": hashlib.sha256(raw).hexdigest()[:10],
             "subset": a.only, "seconds": round(time.time() - t0, 1)}
     write(RESULTS / a.name, meta, rows)
 

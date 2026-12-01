@@ -62,3 +62,15 @@ def test_contradictory_answer_shows_warning_before_citation_issues():
                "v2", "m", "dense", contradictory=True)
     assert a.issues() == [("uyarı", CONTRADICTORY_MSG)]
     assert Answer("q", "x [K1].", [], [1], False, "v2", "m", "dense").issues() == []
+
+
+def test_justified_refusal_starts_with_refusal_and_cites_why_not():
+    # tuzak v2 u04: önce ret, sonra hangi maddenin neden cevap olmadığı
+    t = ("Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı. [K2] madde 17 fesadı düzenliyor, "
+         "ancak hapis süresi konusunda bir hüküm bulunmamaktadır.")
+    assert is_refusal(t) and not is_contradictory(t)
+
+
+def test_refusal_phrase_with_words_in_between():
+    # tuzak v1 u06
+    assert is_refusal("Bu nedenle, sorunun cevabı mevzuat metinlerinde bulunamadı.")

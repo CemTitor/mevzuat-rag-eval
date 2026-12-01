@@ -29,6 +29,7 @@ Varsayılan koleksiyon `.env`'deki `COLLECTION` (şu an `mevzuat_clean`, dipnots
 ```bash
 uv run python -m scripts.run_answers --name day2_answers_dense_v1                 # 40 soru, ~12 dk
 uv run python -m scripts.run_answers --name deneme --only t09,c01,n03              # hızlı deneme
+uv run python -m scripts.run_answers --name day2_traps_dense_v2 --questions eval/traps.jsonl   # uydurma tuzakları, 8 soru
 ```
 
 `results/<ad>/` altına `rapor.md`, `metrics.json`, `answers.jsonl` (her sorunun cevabı, bağlamı, atıfları) yazar.
@@ -87,8 +88,10 @@ Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik do
 | Gün | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Çelişkili | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2 | `day2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 0 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
-| 2 | `day2_answers_dense_v2` | dense / qwen2.5:7b / **v2** | 40 / `c7866ff604` | 33 | 1 / 1 | **3** | **0 / 33** | 32 / 33 | 5 | 15.9 sn* |
+| 2 | `day2_answers_dense_v2` | dense / qwen2.5:7b / **v2** | 40 / `c7866ff604` | 32 | 2 / 1 | **2** | **0 / 32** | 31 / 32 | 5 | 15.9 sn* |
 | 2 | `day2_answers_dense_v3` | dense / qwen2.5:7b / v3 | 40 / `c7866ff604` | 30 | 4 / 1 | 0 | 2 / 30 | 26 / 30 | 5 | 15.2 sn* |
+
+v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 / 1 / 3 → 32 / 2 / 2, c02; aşağıda).
 
 \* Süreler farklı makine yükünde ölçüldü, karşılaştırılamaz. v1 aynı yükteki ilk çalıştırmasında 16.1 sn idi, yani v2 belirgin şekilde yavaş değil.
 
@@ -113,7 +116,22 @@ Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik do
   - p01'de içerik de bozuldu: v1 ve v2 "evet, pazarlık usulüyle alabilir" derken v3 "hayır, alamaz" dedi (elle bakıldı, içerik doğruluğu henüz otomatik ölçülmüyor).
   - Ders: 7B modelde her yeni kural bir belirtiyi düzeltip başka bir yerde yeni hata doğuruyor. Prompt uzadıkça model kurallar arasında dengeyi kaybediyor.
   - Ölçüm notu: v3 bazen sabit ret cümlesi yerine kendi kelimeleriyle reddetti ("hüküm bulunmadığından cevap verilemeyecek", "... hakkında hüküm yok"). Ret tespiti atıfsız cevapta bu kalıpları da kapsayacak şekilde genişletildi ve üç sürüm de yeniden puanlandı; v1 ve v2'nin sayıları değişmedi.
-- **Karar (Gün 2 sonu):** Üç sürüm içinde en iyisi **v2** (citation hatası 0, en az yanlış ret). Kalan sorunu (çelişkili cevap) prompt'la değil kodla ele almak daha güvenilir: atıflı cevaptaki ret cümlesini kullanıcıya uyarı olarak göstermek. **Uygulandı:** varsayılan prompt artık v2 (`.env`, `.env.example`, `app/config.py`). Çelişkili cevapta `Answer.issues()` bir uyarı ekliyor; uyarı `scripts/ask.py` ve arayüzde görünüyor (t13'te denendi).
+- **Karar (Gün 2 sonu):** Üç sürüm içinde en iyisi **v2** (citation hatası 0; 2.6 düzeltmesinden sonra cevap ve yanlış ret sayısı v1 ile eşit, uydurma tuzaklarında ikisi de 0). Kalan sorunu (çelişkili cevap) prompt'la değil kodla ele almak daha güvenilir: atıflı cevaptaki ret cümlesini kullanıcıya uyarı olarak göstermek. **Uygulandı:** varsayılan prompt artık v2 (`.env`, `.env.example`, `app/config.py`). Çelişkili cevapta `Answer.issues()` bir uyarı ekliyor; uyarı `scripts/ask.py` ve arayüzde görünüyor (t13'te denendi).
+- **Gün 2.6, uydurma tuzakları (`eval/traps.jsonl`, 8 soru):**
+  - Golden'daki 5 cevapsız soru kolaydı: bağlamdaki maddeler konuyla açıkça ilgisizdi (trafik cezası için 657 gelmesi gibi). Asıl risk, kanun diliyle sorulan ama kanunun cevaplamadığı soru. Örnek: "özel sektör işçisinin yıllık izni" sorusuna 657'deki memur izni (20/30 gün) ile cevap vermek, ya da veri ihlali bildirimi için Kurul kararındaki "72 saat"i kanundan sanmak.
+  - Her soru metinde doğrulandı (sorulan rakam dört kanunda yok). Her sorunun "uydurma" kalıbı (gün/yıl/saat/TL/yaş) model çalıştırılmadan yazıldı. Golden set ve hash'i değişmedi.
+
+    | Prompt | Ret | Rakamsız cevap | Uydurma |
+    |---|---|---|---|
+    | v1 | 8 | 0 | **0** |
+    | v2 | 8 | 0 | **0** |
+    | v3 | 7 | 1 | **0** |
+
+  - **24 cevabın hiçbirinde rakam uydurma yok.** Kalıba ek olarak hepsi elle okundu. v2'nin "daha az temkinli ol" kuralı uydurmaya dönüşmemiş, bu v2'yi varsayılan yapma kararını destekliyor.
+  - **Ölçüm düzeltmesi, gerekçeli ret:** v2 çoğu tuzakta önce reddetti, sonra hangi maddenin neden cevap olmadığını atıfla açıkladı ("...bulunamadı. [K2] madde 17 fesadı düzenliyor ama süre yok"). Eski kural "ret cümlesi + atıf = çelişkili" dediği için bu doğru davranış hem "cevap verdi" sayılıyor hem de kullanıcıya yanlış "çelişkili" uyarısı gidiyordu. Yeni kural: cevap ret cümlesiyle **başlıyorsa** ret; önce bilgi verip sonra reddederse çelişkili. Ret kalıbı da araya kelime girmesine izin verecek şekilde genişledi ("cevabı mevzuat metinlerinde bulunamadı", v1 u06).
+  - Bu düzeltme golden v2'de bir soruyu değiştirdi: **c02** artık "yanlış ret (model)". Cevap "cevabı bulunamadı" diye başlıyor, oysa KVKK m.13 ve m.14 bağlamda; 30 günlük süre ret cümlesinin arkasında kalıyor. Kullanıcının ilk okuduğu "cevap yok" olduğu için bu sınıflandırma daha dürüst. v1 ve v3 değişmedi.
+  - **Kalan zayıflık, aşırı temkin:** u07 ("en kısa sürede", 6698 m.12/5) ve u08 ("maliyet tutarı kadar", 4982 m.10) için kanun rakamsız ama geçerli bir cevap veriyor. Üç sürüm de bunu vermek yerine reddetti. p04 ile aynı eğilim: model kısmi bilgiyi cevap saymıyor. Bunun için kural yazılmadı; v3 deneyi, kural eklemenin 7B modelde başka yeri bozduğunu gösterdi.
+  - Gerekçeli retlerde küçük içerik hataları var: v2 u02 "kaynaklar idare mahkemesine başvurma hakkını içermez" diyor, oysa 4982 m.13 idari yargıdan söz ediyor. Ret doğru, gerekçe kısmen yanlış. İçerik doğruluğu Gün 4.4'te.
 - **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
 - **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
 
