@@ -18,11 +18,24 @@ Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 
 | Dosya | İçerik |
 |---|---|
-| `rapor.md` | Kategori tablosu, 1. sırada olmayan sorular, **senin notların** |
+| `rapor.md` | Kategori tablosu, 1. sırada olmayan sorular (tamamen üretilir, her çalıştırmada yeniden yazılır) |
 | `metrics.json` | Özet sayılar (aşağıdaki tabloya buradan kopyalanır) |
 | `per_question.jsonl` | Her sorunun sırası ve ilk 5 sonucu (ayrıntılı inceleme için) |
 
-`rapor.md` zaten varsa üzerine yazılmaz, notların korunur ve yeni çıktı `rapor.yeni.md` olur.
+Varsayılan koleksiyon `.env`'deki `COLLECTION` (şu an `mevzuat_clean`, dipnotsuz). Gün 1'i tekrar etmek için `--collection mevzuat`.
+
+### Cevap kalitesi eval'i
+
+```bash
+uv run python -m scripts.run_answers --name day2_answers_dense_v1                 # 40 soru, ~12 dk
+uv run python -m scripts.run_answers --name deneme --only t09,c01,n03              # hızlı deneme
+```
+
+`results/<ad>/` altına `rapor.md`, `metrics.json`, `answers.jsonl` (her sorunun cevabı, bağlamı, atıfları) yazar.
+
+### Notlar
+
+Notlar çalıştırma başına değil **gün başına** tek dosyada: `results/notlar/day1.md`, `results/notlar/day2.md`, ... Gün sonunda o günün bütün çalıştırmaları için bir kez yazılır.
 
 ## Arayüzden görmek
 
@@ -69,9 +82,22 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 ### Cevap kalitesi (Gün 2'den itibaren)
 
-| Gün | Çalıştırma | Model / prompt | Doğru cevap | Doğru ret (cevapsız) | Geçerli citation | Ort. süre |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik doğruluğu henüz ölçülmüyor (Gün 4.4).
+
+| Gün | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | `day2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
+
+### Gün 2 bulguları (cevap)
+
+- **Cevapsız soruların hepsi doğru reddedildi (5/5)**, tuzak sorular dahil (n03 zabıta mühür, n04 nafaka kesintisi).
+- **Yanlış ret 3, ama sebepleri farklı:**
+  - k07 (arama kaçırdı): doğru madde M21 modele verilen 5 maddede yoktu. Model uydurmak yerine reddetti, bu **doğru davranış**. Sorun aramada.
+  - p04, p05 (model kaçırdı): doğru madde bağlamdaydı ama model reddetti. Parafraz sorularda v1 prompt'u fazla temkinli.
+- **Citation hatası 2/32:** c01 `[11]`, t12 `[11a]`. İkisi de aynı hata: model madde numarasını (Madde 11) bağlam numarası sanmış. Prompt v2'nin hedefi.
+- **Cevap veren 32 sorunun hepsi beklenen maddeye atıf yapıyor.**
+- **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
+- **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
 
 ## Okuma notları
 

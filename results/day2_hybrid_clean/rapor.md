@@ -56,9 +56,4 @@ Tek maddeli soruda doğru madde 1. sırada değilse, çok maddeli soruda beklene
 
 Henüz ölçülmüyor (LLM cevap üretimi Gün 2'de gelecek). Gelince: doğru cevap oranı, doğru ret oranı, citation geçerliliği.
 
-## Notlarım (Cem dolduracak)
-
-- Bugün ne eklendi:
-- Neyi iyileştirdi / neyi bozdu:
-- Dikkat çeken soru:
-- Yarın denenecek:
+Notlar: [`results/notlar/day2.md`](../notlar/day2.md)

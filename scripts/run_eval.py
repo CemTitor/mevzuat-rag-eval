@@ -31,6 +31,7 @@ DEPTH = 20  # her sorguda kaç parça çekilir
 
 # ---------- retriever'lar: her gün yenisi eklenir, eskiler silinmez ----------
 
+from app.config import settings  # noqa: E402
 from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, bm25_f5, hybrid)
 
 
@@ -133,17 +134,9 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
 
     L += [
         "",
-        "## Cevap kalitesi",
+        "Cevap kalitesi ayrı ölçülür: `scripts/run_answers.py` (results/<ad>_answers/).",
         "",
-        "Henüz ölçülmüyor (LLM cevap üretimi Gün 2'de gelecek). Gelince: doğru cevap oranı, "
-        "doğru ret oranı, citation geçerliliği.",
-        "",
-        "## Notlarım (Cem dolduracak)",
-        "",
-        "- Bugün ne eklendi:",
-        "- Neyi iyileştirdi / neyi bozdu:",
-        "- Dikkat çeken soru:",
-        "- Yarın denenecek:",
+        f"Notlar günlük dosyada: `results/notlar/{meta['name'].split('_')[0]}.md`",
         "",
     ]
     return "\n".join(L)
@@ -153,8 +146,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="ör. day1_dense")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
-    ap.add_argument("--collection", default="mevzuat",
-                    help="mevzuat (Gün 1, dipnotlu) veya mevzuat_clean (dipnotsuz)")
+    ap.add_argument("--collection", default=settings.collection,
+                    help="varsayılan .env'deki COLLECTION (mevzuat_clean). Gün 1'i tekrar etmek için: mevzuat")
     a = ap.parse_args()
 
     raw = GOLDEN.read_bytes()
@@ -188,11 +181,8 @@ def main() -> None:
                                       encoding="utf-8")
     (out / "per_question.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                                             encoding="utf-8")
-    report = out / "rapor.md"
-    if report.exists():  # elle yazılmış notları ezme
-        report = out / "rapor.yeni.md"
-        print(f"rapor.md zaten var, notların korunsun diye {report} yazıldı")
-    report.write_text(render_report(meta, summary, rows), encoding="utf-8")
+    # rapor tamamen üretilmiş içerik: notlar results/notlar/dayN.md'de, üzerine yazmak güvenli
+    (out / "rapor.md").write_text(render_report(meta, summary, rows), encoding="utf-8")
 
     t = summary["TOPLAM"]
     print(f"{a.name}: R@1={t['recall@1']:.2f} R@5={t['recall@5']:.2f} MRR={t['mrr']:.2f} "

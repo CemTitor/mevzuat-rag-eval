@@ -16,6 +16,7 @@ from typing import Callable
 import httpx
 import yaml
 
+from app.citations import CitationCheck, check, numbers_in
 from app.config import settings
 
 PROMPTS = Path("prompts/answer")
@@ -45,6 +46,7 @@ class Answer:
     model: str
     retriever: str
     seconds: dict = field(default_factory=dict)   # retrieve / generate süreleri
+    check: CitationCheck | None = None            # citation doğrulama (app/citations.py)
 
 
 @lru_cache(maxsize=8)
@@ -70,12 +72,7 @@ def format_context(sources: list[Source]) -> str:
 
 def parse_citations(text: str) -> list[int]:
     """'[1]', '[2, 3]', '[1][3]' biçimlerini yakalar; sırayı korur, tekrarı atar."""
-    out: list[int] = []
-    for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", text):
-        for n in group.split(","):
-            if int(n) not in out:
-                out.append(int(n))
-    return out
+    return numbers_in(text)
 
 
 def is_refusal(text: str) -> bool:
@@ -107,6 +104,7 @@ def ask(question: str, retriever: str = "dense", prompt_version: str | None = No
     text = chat(messages, prompt.get("params", {}))
     t2 = time.perf_counter()
 
+    refused = is_refusal(text)
     return Answer(question=question, answer=text, sources=sources, cited=parse_citations(text),
-                  refused=is_refusal(text), prompt_version=version, model=settings.llm_model,
+                  refused=refused, check=check(text, sources, refused), prompt_version=version, model=settings.llm_model,
                   retriever=retriever, seconds={"retrieve": round(t1 - t0, 2), "generate": round(t2 - t1, 2)})

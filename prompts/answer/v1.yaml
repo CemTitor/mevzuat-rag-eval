@@ -2,8 +2,11 @@ id: answer
 version: v1
 created: 2026-11-28
 change_note: "İlk sürüm: yalnızca bağlamdan cevap, her iddiaya [n] atfı, bağlam yetersizse ret."
+# 2026-12-01: temperature 0.1 -> 0 ve seed eklendi. Aynı soru aynı cevabı versin, eval tekrarlanabilir
+# olsun. Prompt metni değişmedi, v1 henüz hiç ölçülmemişti, bu yüzden sürüm numarası artmadı.
 params:
-  temperature: 0.1
+  temperature: 0
+  seed: 42
   num_ctx: 8192
 system: |
   Sen kamu mevzuatı konusunda yardımcı bir asistansın.

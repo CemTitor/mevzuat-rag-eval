@@ -25,8 +25,9 @@ if __name__ == "__main__":
         print(f" {mark}[{s.n}] {s.source} {s.madde}")
         if a.show_context:
             print("     " + s.text[:400].replace("\n", " ") + "\n")
-    bad = [n for n in r.cited if n not in {s.n for s in r.sources}]
     print(f"\n* = cevapta atıf yapılan · ret: {r.refused} · prompt {r.prompt_version} · {r.model} · "
           f"{r.retriever} · arama {r.seconds['retrieve']} sn, üretim {r.seconds['generate']} sn")
-    if bad:
-        print(f"UYARI: bağlamda olmayan atıf: {bad}")
+    issues = r.check.issues()
+    print("Citation doğrulama: " + ("temiz" if not issues else ""))
+    for level, msg in issues:
+        print(f"  {level.upper()}: {msg}")

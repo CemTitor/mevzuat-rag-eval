@@ -100,12 +100,11 @@ def tab_ask() -> None:
 
     (st.warning if r.refused else st.success)("Model cevap vermeyi reddetti." if r.refused else "Cevap")
     st.markdown(r.answer)
-    known = {s.n for s in r.sources}
-    bad = [n for n in r.cited if n not in known]
-    if bad:
-        st.error(f"Bağlamda olmayan atıf: {bad} (bağlamda sadece [1]-[{len(r.sources)}] var)")
-    if not r.refused and not r.cited:
-        st.warning("Cevapta hiç [n] atfı yok.")
+    issues = r.check.issues() if r.check else []
+    for level, msg in issues:
+        (st.error if level == "hata" else st.warning)(f"Citation {level}: {msg}")
+    if not issues:
+        st.caption("Citation doğrulama: temiz (`app/citations.py`)")
     st.caption(f"`{r.retriever}` · prompt `{r.prompt_version}` · `{r.model}` · "
                f"arama {r.seconds['retrieve']} sn · üretim {r.seconds['generate']} sn")
 
