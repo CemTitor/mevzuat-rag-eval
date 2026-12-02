@@ -91,7 +91,7 @@ Soru → /ask (FastAPI) ✅
                      seçenek:   bm25 · bm25_f5 · hybrid (RRF) · dense_rerank · hybrid_rerank
              → LLM (qwen2.5:7b, prompt v2) ✅ → Cevap + [K1]..[K5] kaynak etiketleri
              → Doğrulama (kodla) ✅: citation hatası / uyarı, ret, çelişkili cevap
-Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · query_db (sadece SELECT)  🔄 Gün 3
+Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde ✅ · query_db (sadece SELECT) 🔄
 ```
 
 Arama ve cevap katmanı çalışıyor. MCP, agent, SQL aracı ve dağıtım [PLAN.md](PLAN.md) içinde gün gün işaretli.
@@ -145,6 +145,7 @@ API örnekleri:
 curl localhost:8000/health
 curl -X POST localhost:8000/search -H 'Content-Type: application/json' -d '{"question":"Açık ihale usulü nedir?","n":3}'
 curl -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"question":"Bilgi edinme başvurusu kaç gün içinde cevaplanır?"}'
+curl 'localhost:8000/madde?kanun=4734&madde=21'
 curl localhost:8000/metrics
 ```
 
@@ -153,11 +154,38 @@ curl localhost:8000/metrics
 | `GET /health` | Ollama ve Qdrant'a erişimi tek tek kontrol eder; biri bozuksa 503 |
 | `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, bm25_f5, hybrid, *_rerank) |
 | `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`) |
+| `GET /madde` | Bir maddenin tam metni (`kanun=4734&madde=21`, `madde=geçici 1` gibi); yoksa 404 |
 | `GET /metrics` | Prometheus: istek sayısı/süresi, arama ve üretim süreleri, ret / çelişkili / citation hatası sayaçları |
 
 Girdi doğrulama: soru 1-1000 karakter, `n` en çok 20, `prompt_version` ve koleksiyon adı serbest metin değil (dosya yoluna dönüştükleri için `../` hilelerine kapalı). Hatalı girdi 422, bağımlı servis hatası 503.
 
-MCP server ve Kubernetes komutları ilgili günler bitince buraya eklenecek. 🔄
+### MCP sunucusu (`mcp/`, TypeScript)
+
+Python API'sinin üzerinde ince bir katman: arama ve madde getirme Python'da, MCP sunucusu yalnızca bunları araç olarak sunar. Node 23.6+ `.ts` dosyasını derlemeden çalıştırır.
+
+```bash
+uv run uvicorn app.api:app --port 8000      # önce Python API
+cd mcp && npm install
+npm run smoke                               # stdio üzerinden araçları listeler ve çağırır
+npm run inspector                           # MCP Inspector (web arayüzü)
+npm run inspector:cli                       # aynısı komut satırında: tools/list
+npm test && npm run typecheck
+```
+
+| Araç | Girdi | Ne yapar |
+|---|---|---|
+| `search_mevzuat` | `question`, `n` (1-10), `retriever` | Anlamsal arama, numaralı madde listesi (uzun maddeler kısaltılır) |
+| `get_madde` | `kanun` (4734, 657, 4982, 6698), `madde` ("21", "geçici 1") | Maddenin tam metni |
+
+İki araç da salt-okunur işaretli (`readOnlyHint`). API kapalıysa ya da madde yoksa sunucu çökmez, `isError` ile anlaşılır bir mesaj döner. Transport: **stdio** (istemci sunucuyu alt süreç olarak başlatır, stdout JSON-RPC kanalıdır; loglar stderr'e).
+
+Claude Desktop gibi bir istemciye eklemek için:
+
+```json
+{ "mcpServers": { "mevzuat": { "command": "node", "args": ["/tam/yol/mevzuat-asistani/mcp/src/server.ts"] } } }
+```
+
+Kubernetes komutları Gün 5'te eklenecek. 🔄
 
 ## Proje yapısı
 
@@ -169,5 +197,6 @@ MCP server ve Kubernetes komutları ilgili günler bitince buraya eklenecek. �
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü |
+| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`), protokol testleri, Inspector betikleri |
 | `tests/` | Birim testleri (66 test; Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |

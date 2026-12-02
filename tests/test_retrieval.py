@@ -35,3 +35,18 @@ def test_rerank_empty():
     from app.rerank import rerank
 
     assert rerank("soru", [], str, scorer=lambda q, docs: []) == []
+
+
+def test_normalize_madde_forms():
+    from app.retrieval import normalize_madde
+    assert [normalize_madde(x) for x in ("21", "madde 21", "geçici 1", "Ek Madde 9")] == \
+        ["MADDE 21", "MADDE 21", "GEÇİCİ MADDE 1", "EK MADDE 9"]
+
+
+def test_get_article_merges_parts_in_order(monkeypatch):
+    import app.retrieval as r
+    chunks = [{"source": "4734_k", "madde": "MADDE 21", "part": 1, "text": "b", "occurrence": 0},
+              {"source": "4734_k", "madde": "MADDE 21", "part": 0, "text": "a", "occurrence": 0},
+              {"source": "657_d", "madde": "MADDE 21", "part": 0, "text": "x", "occurrence": 0}]
+    monkeypatch.setattr(r, "load_chunks", lambda c: chunks)
+    assert r.get_article("4734", "21", "c") == [{"source": "4734_k", "madde": "MADDE 21", "occurrence": 0, "text": "a\nb"}]

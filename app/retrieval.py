@@ -18,11 +18,17 @@ from functools import lru_cache
 from rank_bm25 import BM25Okapi
 
 from app.config import chunks_path_for, settings
-from app.text import tokenize
+from app.text import tokenize, tr_upper
 
 RRF_K = 60       # RRF sabiti (literatürdeki standart değer)
 FUSE_DEPTH = 50  # her listeden kaç sonuç birleştirmeye girer
 RERANK_DEPTH = 20  # reranker'a kaç aday girer (ölçüm DEPTH'iyle aynı: dense'in bulduğu küme değişmez)
+
+
+@lru_cache(maxsize=4)
+def load_chunks(collection: str) -> list[dict]:
+    with open(chunks_path_for(collection), encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
 
 
 def _doc_text(c: dict) -> str:
@@ -50,8 +56,7 @@ def dense(question: str, n: int, collection: str | None = None) -> list[dict]:
 
 @lru_cache(maxsize=8)
 def _bm25_index(collection: str, stem: bool) -> tuple[BM25Okapi, list[dict]]:
-    with open(chunks_path_for(collection), encoding="utf-8") as fh:
-        chunks = [json.loads(line) for line in fh if line.strip()]
+    chunks = load_chunks(collection)
     docs = [tokenize(_doc_text(c)) for c in chunks]
     return BM25Okapi([f5(d) if stem else d for d in docs]), chunks
 
@@ -102,6 +107,32 @@ def hybrid_rerank(question: str, n: int, collection: str | None = None) -> list[
     from app.rerank import rerank
 
     return rerank(question, hybrid(question, max(n, RERANK_DEPTH), collection), _doc_text)[:n]
+
+
+# ---------- madde getirme (MCP get_madde) ----------
+
+def normalize_madde(madde: str) -> str:
+    """'21', 'madde 21', 'Madde 21' -> 'MADDE 21'; 'geçici 1', 'geçici madde 1' -> 'GEÇİCİ MADDE 1'."""
+    m = " ".join(tr_upper(madde).split())
+    if m.isdigit():
+        return f"MADDE {m}"
+    for prefix in ("GEÇİCİ", "EK"):
+        if m.startswith(prefix + " ") and "MADDE" not in m:
+            return f"{prefix} MADDE {m[len(prefix) + 1:]}"
+    return m
+
+
+def get_article(kanun: str, madde: str, collection: str | None = None) -> list[dict]:
+    """Kanun numarası ('4734') ve madde ('21') ile maddenin tam metni. Parçalar birleştirilir.
+    Aynı etiket kanunda birden çok kez geçebilir (occurrence): her biri ayrı döner."""
+    label = normalize_madde(madde)
+    groups: dict[tuple, list[dict]] = {}
+    for c in load_chunks(collection or settings.collection):
+        if c["source"].split("_")[0] == kanun and c["madde"] == label:
+            groups.setdefault((c["source"], c["madde"], c.get("occurrence", 0)), []).append(c)
+    return [{"source": src, "madde": m, "occurrence": occ,
+             "text": "\n".join(p["text"] for p in sorted(parts, key=lambda p: p["part"]))}
+            for (src, m, occ), parts in groups.items()]
 
 
 RETRIEVERS = {"dense": dense, "bm25": bm25, "bm25_f5": bm25_f5, "hybrid": hybrid,

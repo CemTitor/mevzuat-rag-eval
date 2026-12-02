@@ -70,8 +70,8 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 
 | # | İş | Bitti sayılır |
 |---|---|---|
-| 3.1 | TypeScript MCP server (`search_mevzuat`, `get_madde`) | MCP Inspector ile araçlar görünüyor |
-| 3.2 | Transport: **stdio**; Streamable HTTP vakit kalırsa | stdio ile çalışıyor, HTTP farkını anlatabiliyorum (kısaltıldı) |
+| 3.1 ✅ | TypeScript MCP server (`search_mevzuat`, `get_madde`) | MCP Inspector ile araçlar görünüyor. `mcp/`: Python API'sine ince katman (arama tek yerde), API'ye `GET /madde` eklendi. Araçlar salt-okunur işaretli, API kapalıysa `isError` ile anlaşılır hata. Sayı olarak gelen `kanun`/`madde` kabul ediliyor (Inspector CLI ve LLM'ler numarayı sayı gönderiyor). 6 protokol testi (bellek içi transport, sahte fetch) |
+| 3.2 ✅ | Transport: **stdio**; Streamable HTTP vakit kalırsa | stdio ile çalışıyor (`npm run smoke`: sunucu alt süreç, gerçek API, gerçek veri). HTTP yapılmadı, farkı SOZLUK 6'da |
 | 3.3 | SQL aracı `query_db` (SQLite/PostgreSQL) | Sadece SELECT, salt-okunur kullanıcı |
 | 3.4 | SQL guardrail testleri | `DROP`, `;` zincirleme, yorum hileleri reddediliyor |
 | 3.5 | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru |

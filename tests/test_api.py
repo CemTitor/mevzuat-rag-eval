@@ -79,3 +79,11 @@ def test_metrics_counts_requests_and_outcomes(client):
     assert 'api_requests_total{path="/ask",status="200"}' in text
     assert 'rag_answers_total{outcome="answered"}' in text
     assert "rag_stage_seconds_bucket" in text
+
+
+def test_madde_returns_full_article_and_404(client, monkeypatch):
+    monkeypatch.setattr(api, "get_article", lambda k, m, c=None:
+                        [{"source": "4734_x", "madde": "MADDE 21", "occurrence": 0, "text": "pazarlık"}] if m == "21" else [])
+    assert client.get("/madde", params={"kanun": "4734", "madde": "21"}).json()[0]["text"] == "pazarlık"
+    assert client.get("/madde", params={"kanun": "4734", "madde": "999"}).status_code == 404
+    assert client.get("/madde", params={"kanun": "../x", "madde": "21"}).status_code == 422

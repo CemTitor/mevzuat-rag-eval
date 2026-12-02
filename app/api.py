@@ -1,4 +1,4 @@
-"""HTTP API (Gün 2.7): /ask, /search, /health, /metrics.
+"""HTTP API (Gün 2.7): /ask, /search, /madde, /health, /metrics. /madde Gün 3.1 (MCP get_madde) için.
 
 Çalıştırma:  uv run uvicorn app.api:app --port 8000
 Belgeler:    http://localhost:8000/docs (FastAPI'nin otomatik OpenAPI sayfası)
@@ -19,13 +19,13 @@ import time
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field, field_validator
 
 from app.answer import PROMPTS, ask
 from app.config import settings
-from app.retrieval import RETRIEVERS
+from app.retrieval import RETRIEVERS, get_article
 
 Retriever = Literal["dense", "bm25", "bm25_f5", "hybrid", "dense_rerank", "hybrid_rerank"]
 assert set(Retriever.__args__) == set(RETRIEVERS), "Retriever listesi RETRIEVERS ile aynı olmalı"
@@ -120,7 +120,7 @@ app = FastAPI(title="Mevzuat Asistanı", version="0.2",
 async def count_requests(request: Request, call_next):
     t0 = time.perf_counter()
     response = await call_next(request)
-    path = request.url.path if request.url.path in {"/ask", "/search", "/health", "/metrics"} else "other"
+    path = request.url.path if request.url.path in {"/ask", "/search", "/madde", "/health", "/metrics"} else "other"
     REQUESTS.labels(path, str(response.status_code)).inc()
     LATENCY.labels(path).observe(time.perf_counter() - t0)
     return response
@@ -169,6 +169,24 @@ def _check(url: str) -> str:
         return "ok"
     except Exception as e:
         return f"hata: {type(e).__name__}"
+
+
+class Article(BaseModel):
+    source: str
+    madde: str
+    occurrence: int
+    text: str
+
+
+@app.get("/madde", response_model=list[Article])
+def madde(kanun: str = Query(pattern=r"^\d{3,4}$", description="Kanun numarası, ör. 4734"),
+          madde: str = Query(min_length=1, max_length=30, description="ör. 21, 'geçici 1', 'ek madde 9'"),
+          collection: str | None = Query(None, pattern=COLLECTION_PATTERN)) -> list[Article]:
+    """Bir maddenin tam metni (parçaları birleştirilmiş). Bulunamazsa 404."""
+    found = get_article(kanun, madde, collection)
+    if not found:
+        raise HTTPException(404, f"{kanun} sayılı kanunda '{madde}' bulunamadı")
+    return [Article(**a) for a in found]
 
 
 @app.get("/health")
