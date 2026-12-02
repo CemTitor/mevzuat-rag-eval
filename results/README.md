@@ -166,6 +166,23 @@ v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 /
 - **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
 - **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
 
+### Agent (Gün 3.5, `eval/agent.jsonl`, 8 çok adımlı soru)
+
+Agent bir MCP istemcisi (`mcp/src/agent.ts`): sunucudan araç listesini alır, Qwen'e (Ollama tool calling) verir, modelin çağırdığı araçları MCP üzerinden çalıştırır. Ölçüm kodla: **doğru araç** (kullanılan araçlar kabul edilen kümelerden birini kapsıyor) ve **tam bilgi** (cevap, sorunun her parçası için beklenen bilgiyi içeriyor). Her cevap ayrıca elle okundu.
+
+| Çalıştırma | Sistem prompt'u | Soru / hash | Doğru araç | Tam bilgi | İkisi de | Araç hatası | Argüman onarımı | Ort. süre |
+|---|---|---|---|---|---|---|---|---|
+| `day3_agent_v1` | agent-v1 | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 3 | 19.2 sn |
+| `day3_agent_v1_schemahint` | agent-v1 + SQL hatasında şema | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 2 | 16.7 sn |
+| `day3_agent_v2` | **agent-v2** + SQL hatasında şema | 8 / `80104828fc` | **8** | **6** | **6** | 1 | 3 | 14.8 sn |
+
+- **v1'in üç hatası:** a01'de iki araç da doğru sonuç verdi ama son cevapta "70 madde" kayboldu (sentez). a03'te `query_db` hiç çağrılmadı ve kabul yılı **2018 diye uyduruldu** (doğrusu 2016). a04'te SQL hata verdi (`kabul_tarihi` diğer tabloda); model sorguyu düzeltmek yerine aramaya geçti ve **"1127 asıl madde" uydurdu**.
+- **İki değişiklik ayrı ayrı ölçüldü:** (1) Sunucu tarafı: SQL "no such column" hatası artık şemayı da gösteriyor. **Tek başına etkisi yok** (5/8): v1 modeli düzeltilmiş sorguyu araç çağrısı yerine düz metin olarak yazıp bıraktı. (2) Prompt agent-v2: soruyu parçalara ayır, sayı/tarihi yalnızca araçtan al, hata alınca aynı aracı düzelterek tekrar çağır, son cevapta her parçayı yanıtla. Kurallar genel, belirli bir soruya göre yazılmadı.
+- **v2:** araç seçimi 8/8, a03 düzeldi (yıl artık araçtan, 2016). a04'te model hatadan sonra artık **aynı aracı tekrar çağırıyor**, ama düzeltmesi yanlış: JOIN yerine `ORDER BY ROWID` yazıp "en eski kanun 4734" dedi. Uydurma değil, araçtan gelen sonuca dayanıyor; sorgunun mantığı hatalı. a01'de "70" hâlâ son cevapta yok.
+- **Argüman onarımı:** Qwen iki aracı aynı adımda çağırınca argümanı iç içe gönderiyor (`{"kanun madde": {"kanun": "4734", "madde": "21"}}`). Agent zorunlu alanların hepsi iç nesnedeyse onu kullanıyor (`repairArgs`), başka hiçbir durumda argümana dokunmuyor; her onarım kayda geçiyor. 8 soruda 3 kez gerekti. Onarım olmasaydı bu üç çağrı (a01, a03, a06) araç hatası alacaktı; ilk denemede v1 modeli böyle bir hatadan sonra tekrar denemeyip pes etti.
+- **Etiket düzeltmesi (a02):** soru "kaç madde mülga" diyor, ilk etiket yalnızca 74'ü (asıl + geçici + ek) kabul ediyordu. Model 49 dedi (yalnızca asıl); soru "asıl" demediği ve araç açıklaması asıl madde filtresini önerdiği için 49 da kabul edildi. Gerekçe `eval/agent.jsonl` içinde. v1 düzeltmeden sonra yeniden çalıştırıldı.
+- **Neden burada duruldu:** kalan iki hata (çok parçalı cevabı birleştirme, JOIN gerektiren SQL) 7B modelin sınırı gibi görünüyor. Gün 2'deki v3 deneyi, kural eklemenin başka yerleri bozduğunu gösterdi. Sıradaki doğal deney daha büyük model (Gün 4, model karşılaştırması). 8 soruluk sette bir soru = 12.5 puan; fark gürültüye yakın, ayrı geliştirme seti yok.
+
 ## Okuma notları
 
 - **R@5 (Recall@5):** Doğru madde ilk 5 maddede mi? LLM sadece ilk 5'i göreceği için en önemli sayı.

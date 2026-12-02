@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "name": "day3_agent_v2",
+    "date": "2026-12-02",
+    "model": "qwen2.5:7b-instruct",
+    "system_prompt": "agent-v2",
+    "questions": "eval/agent.jsonl",
+    "hash": "80104828fc",
+    "seconds": 119
+  },
+  "summary": {
+    "n": 8,
+    "dogru_arac": 8,
+    "tam_bilgi": 6,
+    "ikisi_de": 6,
+    "arac_hatasi": 1,
+    "onarim": 3,
+    "adim_siniri": 0,
+    "ort_sn": 14.8
+  }
+}

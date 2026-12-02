@@ -172,6 +172,8 @@ cd mcp && npm install
 npm run smoke                               # stdio üzerinden araçları listeler ve çağırır
 npm run inspector                           # MCP Inspector (web arayüzü)
 npm run inspector:cli                       # aynısı komut satırında: tools/list
+npm run agent -- "4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?"   # agent (Ollama da çalışmalı)
+npm run agent:eval -- --name day3_agent_v2       # 8 çok adımlı soru, results/ altına rapor
 npm test && npm run typecheck
 ```
 
@@ -182,6 +184,8 @@ npm test && npm run typecheck
 | `query_db` | `sql` (tek SELECT) | Kanun ve madde istatistikleri: sayma, gruplama ("kaç madde mülga?"). Şema araç açıklamasında |
 
 Üç araç da salt-okunur işaretli (`readOnlyHint`). API kapalıysa ya da madde yoksa sunucu çökmez, `isError` ile anlaşılır bir mesaj döner. Transport: **stdio** (istemci sunucuyu alt süreç olarak başlatır, stdout JSON-RPC kanalıdır; loglar stderr'e).
+
+**Agent** (`mcp/src/agent.ts`): MCP istemcisi + Qwen (Ollama tool calling). Araç listesini sunucudan öğrenir (yeni araç eklenince agent kodu değişmez), modelin çağırdığı araçları MCP üzerinden çalıştırır, araç hatasını modele geri verir (model düzeltip tekrar dener), en çok 6 model çağrısı yapar. Sistem prompt'u sürümlü (`AGENT_PROMPT=agent-v1|agent-v2`). Ölçüm: 8 çok adımlı soruda araç seçimi 8/8, tam bilgi 6/8 ([results/README.md](results/README.md)).
 
 Claude Desktop gibi bir istemciye eklemek için:
 

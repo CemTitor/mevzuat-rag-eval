@@ -104,6 +104,12 @@ def build(chunks_path: str, db_path: Path = DB_PATH) -> tuple[int, int]:
 
 # ---------- güvenli sorgu ----------
 
+def compact_schema() -> str:
+    """'kanunlar(kanun_no, ad, kabul_tarihi)' biçiminde kısa şema (hata mesajları için)."""
+    return "\n".join(f"{t}({', '.join(re.findall(r'^\s+(\w+)\s+(?:TEXT|INTEGER)', body, re.M))})"
+                     for t, body in re.findall(r"CREATE TABLE (\w+) \((.*?)\);", SCHEMA, re.S))
+
+
 class QueryRejected(ValueError):
     """Sorgu güvenlik kontrolünden geçmedi (kullanıcı/model hatası, 4xx)."""
 
@@ -165,6 +171,9 @@ def run_query(sql: str, db_path: Path = DB_PATH, max_rows: int = MAX_ROWS,
             raise QueryRejected(f"Sorgu {max_seconds} saniyede bitmedi, durduruldu.") from e
         if "not authorized" in msg or "prohibited" in msg or "readonly" in msg:
             raise QueryRejected(f"İzin verilmeyen işlem: {msg}") from e
+        if "no such column" in msg or "no such table" in msg:
+            # Model sütunun hangi tabloda olduğunu bilmiyor olabilir: şemayı hatanın içinde göster.
+            raise QueryRejected(f"SQL hatası: {msg}. Şema:\n{compact_schema()}") from e
         raise QueryRejected(f"SQL hatası: {msg}") from e
     finally:
         con.close()

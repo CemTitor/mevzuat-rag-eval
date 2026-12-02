@@ -26,6 +26,15 @@ Golden setten ayrı, 10 soru (`category: zor`, Gün 2.0). Amaç golden skorları
 - Beklenen madde metinde doğrulandı, sorular arama çalıştırılmadan yazıldı. `zorluk` alanı sorunun neden zor olduğunu söyler.
 - Etiket düzeltmesi kayıt altında: h05'e M59 sonradan eklendi (gerekçe `zorluk` alanında).
 
+## Agent soruları (`agent.jsonl`)
+
+8 çok adımlı soru (Gün 3.5): SQL + madde metni ("4734'te kaç madde var ve 21. madde ne diyor?"), yalnızca SQL, yalnızca arama. Alanlar:
+
+- `tools_any_of`: kabul edilen araç kümeleri; kullanılan araçlar bunlardan birini kapsamalı.
+- `facts`: cevapta bulunması gereken bilgiler (regex, büyük/küçük harf duyarsız). Sorunun her parçası için en az bir tane.
+- Beklenen sayılar veritabanında, metinler kanun metninde doğrulandı; sorular agent çalıştırılmadan yazıldı.
+- Etiket düzeltmesi kayıt altında: a02 (gerekçe `note` alanında).
+
 ## Uydurma tuzakları (`traps.jsonl`)
 
 Golden setten ayrı, 8 soru (`category: tuzak`). Konu kanunlara yakın ama sorulan rakamı (gün, yıl, saat, TL, yaş) dört kanun vermiyor. Her soru metinde doğrulandı. Alanlar:

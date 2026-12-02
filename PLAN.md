@@ -74,7 +74,7 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 | 3.2 ✅ | Transport: **stdio**; Streamable HTTP vakit kalırsa | stdio ile çalışıyor (`npm run smoke`: sunucu alt süreç, gerçek API, gerçek veri). HTTP yapılmadı, farkı SOZLUK 6'da |
 | 3.3 ✅ | SQL aracı `query_db` (SQLite/PostgreSQL) | Sadece SELECT, salt-okunur kullanıcı. SQLite (`data/mevzuat.db`, `scripts/build_db.py`): `kanunlar` (kabul tarihi), `maddeler` (tür, numara, uzunluk, mülga). Salt-okunur kullanıcının karşılığı `mode=ro` + `query_only` + yetkilendirici. API `POST /sql`, MCP `query_db` (şema araç açıklamasında, Python şemasıyla uyumu testli). Mülga tespiti kural tabanlı: '(Mülga:' ile başlayan kısa madde; 657'de 74 |
 | 3.4 ✅ | SQL guardrail testleri | `DROP`, `;` zincirleme, yorum hileleri reddediliyor. Ayrıca metin kontrolünü geçen `WITH ... DELETE` ve `load_extension` motor seviyesinde, sonsuz özyinelemeli CTE süre sınırında duruyor. Yetkilendirici ve salt-okunur bağlantının her biri diğeri kapatılarak ayrı test edildi |
-| 3.5 | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru |
+| 3.5 ✅ | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru. `mcp/src/agent.ts`: MCP istemcisi + Qwen tool calling, araç hatası modele geri verilir, iç içe argüman onarımı (`repairArgs`), adım sınırı. 8 soruluk set (`eval/agent.jsonl`): agent-v1 5/8 → agent-v2 araç 8/8, tam bilgi 6/8. Kalan hatalar: çok parçalı cevapta bir parçayı unutma (a01), JOIN yerine yanlış SQL düzeltmesi (a04) |
 | 3.6 | **Zehirli belge** testi (dolaylı prompt injection) | Sahte belgeye uyulmadığı ölçüldü. Kural prompt'ta var (v2 kural 6), etkisi henüz ölçülmedi |
 
 

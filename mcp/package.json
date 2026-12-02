@@ -13,7 +13,9 @@
     "test": "node --test test/*.test.ts",
     "inspector": "mcp-inspector node src/server.ts",
     "smoke": "node scripts/smoke.ts",
-    "inspector:cli": "mcp-inspector --cli node src/server.ts --method tools/list"
+    "inspector:cli": "mcp-inspector --cli node src/server.ts --method tools/list",
+    "agent": "node scripts/agent.ts",
+    "agent:eval": "node scripts/agent_eval.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

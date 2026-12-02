@@ -154,3 +154,9 @@ def test_mcp_tool_description_matches_schema():
     for table, body in re.findall(r"CREATE TABLE (\w+) \((.*?)\);", db.SCHEMA, re.S):
         cols = re.findall(r"^\s+(\w+)\s+(?:TEXT|INTEGER)", body, re.M)
         assert f"{table}(" in desc and all(c in desc for c in cols), (table, cols)
+
+
+def test_unknown_column_error_shows_schema(dbfile):
+    # Agent eval a04: model kabul_tarihi'ni maddeler'de aradı. Hata şemayı göstermeli ki JOIN yazabilsin.
+    with pytest.raises(QueryRejected, match=r"kanunlar\(kanun_no, ad, kabul_tarihi\)"):
+        run_query("SELECT kabul_tarihi FROM maddeler", dbfile)
