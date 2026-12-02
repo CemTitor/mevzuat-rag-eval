@@ -1,4 +1,5 @@
-"""HTTP API (Gün 2.7): /ask, /search, /madde, /health, /metrics. /madde Gün 3.1 (MCP get_madde) için.
+"""HTTP API (Gün 2.7): /ask, /search, /madde, /sql, /health, /metrics.
+/madde (Gün 3.1, MCP get_madde) ve /sql (Gün 3.3, MCP query_db, yalnızca SELECT: app/db.py).
 
 Çalıştırma:  uv run uvicorn app.api:app --port 8000
 Belgeler:    http://localhost:8000/docs (FastAPI'nin otomatik OpenAPI sayfası)
@@ -25,6 +26,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.answer import PROMPTS, ask
 from app.config import settings
+from app.db import QueryRejected, run_query
 from app.retrieval import RETRIEVERS, get_article
 
 Retriever = Literal["dense", "bm25", "bm25_f5", "hybrid", "dense_rerank", "hybrid_rerank"]
@@ -48,6 +50,7 @@ LATENCY = Histogram("api_request_seconds", "İstek süresi (sn)", ["path"], regi
                     buckets=(0.1, 0.5, 1, 2, 5, 10, 20, 40, 80))
 STAGE = Histogram("rag_stage_seconds", "RAG aşama süresi (sn)", ["stage"], registry=REGISTRY,
                   buckets=(0.1, 0.5, 1, 2, 5, 10, 20, 40, 80))
+SQL_REJECTED = Counter("sql_rejected_total", "Güvenlik kontrolünde reddedilen SQL sorguları", registry=REGISTRY)
 OUTCOME = Counter("rag_answers_total", "Cevap sonuçları", ["outcome"], registry=REGISTRY)
 
 
@@ -120,7 +123,7 @@ app = FastAPI(title="Mevzuat Asistanı", version="0.2",
 async def count_requests(request: Request, call_next):
     t0 = time.perf_counter()
     response = await call_next(request)
-    path = request.url.path if request.url.path in {"/ask", "/search", "/madde", "/health", "/metrics"} else "other"
+    path = request.url.path if request.url.path in {"/ask", "/search", "/madde", "/sql", "/health", "/metrics"} else "other"
     REQUESTS.labels(path, str(response.status_code)).inc()
     LATENCY.labels(path).observe(time.perf_counter() - t0)
     return response
@@ -187,6 +190,29 @@ def madde(kanun: str = Query(pattern=r"^\d{3,4}$", description="Kanun numarası,
     if not found:
         raise HTTPException(404, f"{kanun} sayılı kanunda '{madde}' bulunamadı")
     return [Article(**a) for a in found]
+
+
+class SqlRequest(BaseModel):
+    sql: str = Field(min_length=1, max_length=2000)
+
+
+class SqlResponse(BaseModel):
+    columns: list[str]
+    rows: list[list]
+    truncated: bool
+
+
+@app.post("/sql", response_model=SqlResponse)
+def sql(req: SqlRequest) -> SqlResponse:
+    """Salt-okunur SQL (kanunlar, maddeler). Reddedilen sorgu 400, veritabanı yoksa 503.
+    Ret sayısı /metrics'te (sql_rejected_total): bir agent'ın ne sıklıkla yasak sorgu denediği izlenir."""
+    try:
+        return SqlResponse(**run_query(req.sql))
+    except QueryRejected as e:
+        SQL_REJECTED.inc()
+        raise HTTPException(400, str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(503, str(e)) from e
 
 
 @app.get("/health")

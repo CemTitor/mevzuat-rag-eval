@@ -91,7 +91,7 @@ Soru → /ask (FastAPI) ✅
                      seçenek:   bm25 · bm25_f5 · hybrid (RRF) · dense_rerank · hybrid_rerank
              → LLM (qwen2.5:7b, prompt v2) ✅ → Cevap + [K1]..[K5] kaynak etiketleri
              → Doğrulama (kodla) ✅: citation hatası / uyarı, ret, çelişkili cevap
-Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde ✅ · query_db (sadece SELECT) 🔄
+Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde · query_db (sadece SELECT) ✅
 ```
 
 Arama ve cevap katmanı çalışıyor. MCP, agent, SQL aracı ve dağıtım [PLAN.md](PLAN.md) içinde gün gün işaretli.
@@ -146,6 +146,7 @@ curl localhost:8000/health
 curl -X POST localhost:8000/search -H 'Content-Type: application/json' -d '{"question":"Açık ihale usulü nedir?","n":3}'
 curl -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"question":"Bilgi edinme başvurusu kaç gün içinde cevaplanır?"}'
 curl 'localhost:8000/madde?kanun=4734&madde=21'
+curl -X POST localhost:8000/sql -H 'Content-Type: application/json' -d '{"sql":"SELECT kanun_no, COUNT(*) FROM maddeler GROUP BY 1"}'
 curl localhost:8000/metrics
 ```
 
@@ -155,6 +156,7 @@ curl localhost:8000/metrics
 | `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, bm25_f5, hybrid, *_rerank) |
 | `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`) |
 | `GET /madde` | Bir maddenin tam metni (`kanun=4734&madde=21`, `madde=geçici 1` gibi); yoksa 404 |
+| `POST /sql` | Salt-okunur SQL (`kanunlar`, `maddeler`); yalnızca tek SELECT, reddedilen sorgu 400 |
 | `GET /metrics` | Prometheus: istek sayısı/süresi, arama ve üretim süreleri, ret / çelişkili / citation hatası sayaçları |
 
 Girdi doğrulama: soru 1-1000 karakter, `n` en çok 20, `prompt_version` ve koleksiyon adı serbest metin değil (dosya yoluna dönüştükleri için `../` hilelerine kapalı). Hatalı girdi 422, bağımlı servis hatası 503.
@@ -164,6 +166,7 @@ Girdi doğrulama: soru 1-1000 karakter, `n` en çok 20, `prompt_version` ve kole
 Python API'sinin üzerinde ince bir katman: arama ve madde getirme Python'da, MCP sunucusu yalnızca bunları araç olarak sunar. Node 23.6+ `.ts` dosyasını derlemeden çalıştırır.
 
 ```bash
+uv run python -m scripts.build_db           # SQL aracının veritabanı (data/mevzuat.db, bir kez)
 uv run uvicorn app.api:app --port 8000      # önce Python API
 cd mcp && npm install
 npm run smoke                               # stdio üzerinden araçları listeler ve çağırır
@@ -176,14 +179,26 @@ npm test && npm run typecheck
 |---|---|---|
 | `search_mevzuat` | `question`, `n` (1-10), `retriever` | Anlamsal arama, numaralı madde listesi (uzun maddeler kısaltılır) |
 | `get_madde` | `kanun` (4734, 657, 4982, 6698), `madde` ("21", "geçici 1") | Maddenin tam metni |
+| `query_db` | `sql` (tek SELECT) | Kanun ve madde istatistikleri: sayma, gruplama ("kaç madde mülga?"). Şema araç açıklamasında |
 
-İki araç da salt-okunur işaretli (`readOnlyHint`). API kapalıysa ya da madde yoksa sunucu çökmez, `isError` ile anlaşılır bir mesaj döner. Transport: **stdio** (istemci sunucuyu alt süreç olarak başlatır, stdout JSON-RPC kanalıdır; loglar stderr'e).
+Üç araç da salt-okunur işaretli (`readOnlyHint`). API kapalıysa ya da madde yoksa sunucu çökmez, `isError` ile anlaşılır bir mesaj döner. Transport: **stdio** (istemci sunucuyu alt süreç olarak başlatır, stdout JSON-RPC kanalıdır; loglar stderr'e).
 
 Claude Desktop gibi bir istemciye eklemek için:
 
 ```json
 { "mcpServers": { "mevzuat": { "command": "node", "args": ["/tam/yol/mevzuat-asistani/mcp/src/server.ts"] } } }
 ```
+
+**SQL güvenliği** (`app/db.py`): model SQL yazdığı için sorgu güvenilmez kabul edilir. Dört kat savunma var, biri atlatılırsa diğeri tutar:
+
+| Kat | Ne yapar | Neyi durdurur |
+|---|---|---|
+| 1. Metin kontrolü | Tek ifade, SELECT/WITH ile başlar, yorum yok, en çok 2000 karakter | `DROP`, `SELECT 1; DROP ...`, `-- ` ve `/* */` hileleri |
+| 2. SQLite yetkilendiricisi | Motor her işlemden önce sorar; yalnızca okuma ve fonksiyon çağrısı | `WITH x AS (...) DELETE ...` (metin kontrolünü geçer), `load_extension` |
+| 3. Salt-okunur bağlantı | `mode=ro` + `PRAGMA query_only` (PostgreSQL'deki salt-okunur kullanıcının karşılığı) | 2. kat devre dışı kalsa bile yazma |
+| 4. Kaynak sınırı | 2 sn süre, 200 satır | Sonsuz özyinelemeli CTE |
+
+28 test (`tests/test_db.py`); her saldırıdan sonra tablonun bozulmadığı da kontrol ediliyor. 2. ve 3. katın **ayrı ayrı** yeterli olduğu, diğeri kapatılarak test ediliyor. Reddedilen sorgu sayısı `/metrics`'te (`sql_rejected_total`).
 
 Kubernetes komutları Gün 5'te eklenecek. 🔄
 
@@ -197,6 +212,6 @@ Kubernetes komutları Gün 5'te eklenecek. 🔄
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü |
-| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`), protokol testleri, Inspector betikleri |
+| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), protokol testleri, Inspector betikleri |
 | `tests/` | Birim testleri (66 test; Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |

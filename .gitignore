@@ -7,3 +7,4 @@ data/raw/*.pdf
 .pytest_cache/
 .claude/
 .agents/
+data/mevzuat.db

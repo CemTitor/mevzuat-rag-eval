@@ -56,3 +56,13 @@ export async function getArticle(f: Fetch, kanun: string, madde: string): Promis
   const q = new URLSearchParams({ kanun, madde });
   return call<Article[]>(f, `/madde?${q}`);
 }
+
+export type SqlResult = { columns: string[]; rows: unknown[][]; truncated: boolean };
+
+export async function sql(f: Fetch, query: string): Promise<SqlResult> {
+  return call<SqlResult>(f, "/sql", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sql: query }),
+  });
+}

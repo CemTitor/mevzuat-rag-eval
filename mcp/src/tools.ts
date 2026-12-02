@@ -2,7 +2,7 @@
 // Araç açıklamaları modele gider; model hangi aracı ne zaman çağıracağına bunlara bakarak karar verir.
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, type Fetch, getArticle, search } from "./api.ts";
+import { ApiError, type Fetch, getArticle, search, sql, type SqlResult } from "./api.ts";
 
 export const KANUNLAR = {
   "4734": "Kamu İhale Kanunu",
@@ -38,6 +38,17 @@ export function formatHits(hits: { source: string; madde: string; text: string }
 }
 
 const asString = (v: unknown) => (typeof v === "number" ? String(v) : v);
+
+// app/db.py SCHEMA ile aynı tutulmalı (tests/test_db.py bunu kontrol eder).
+export const DB_SCHEMA = `kanunlar(kanun_no TEXT, ad TEXT, kabul_tarihi TEXT 'YYYY-MM-DD')
+maddeler(kanun_no TEXT, madde TEXT 'MADDE 21' | 'GEÇİCİ MADDE 4' | 'EK MADDE 9', tur TEXT 'asil'|'gecici'|'ek', numara INTEGER, gecis INTEGER, karakter INTEGER, mulga INTEGER 0/1)`;
+
+export function formatTable(r: SqlResult): string {
+  if (r.rows.length === 0) return `${r.columns.join(" | ")}\n(satır yok)`;
+  const lines = [r.columns.join(" | "), ...r.rows.map((row) => row.map((v) => (v === null ? "NULL" : String(v))).join(" | "))];
+  if (r.truncated) lines.push(`… (ilk ${r.rows.length} satır; daha fazlası için LIMIT/GROUP BY kullan)`);
+  return lines.join("\n");
+}
 
 function errorResult(e: unknown): ToolResult {
   const msg = e instanceof ApiError ? e.message : `Beklenmeyen hata: ${(e as Error).message}`;
@@ -95,6 +106,31 @@ export function registerTools(server: McpServer, f: Fetch = fetch): void {
           .map((a) => `${kanun} ${a.madde}${articles.length > 1 ? ` (${a.occurrence + 1}. geçiş)` : ""}\n${a.text}`)
           .join("\n\n---\n\n");
         return { content: [{ type: "text", text }] };
+      } catch (e) {
+        return errorResult(e);
+      }
+    },
+  );
+  server.registerTool(
+    "query_db",
+    {
+      title: "Mevzuat istatistiklerini sorgula (SQL)",
+      description:
+        "Kanun ve madde istatistikleri için salt-okunur SQLite sorgusu. Sayma, gruplama, sıralama gereken sorularda kullan " +
+        "(ör. 'kaç madde var', 'kaç madde mülga', 'en uzun madde'). Madde içeriği için search_mevzuat / get_madde kullan.\n" +
+        `Tablolar:\n${DB_SCHEMA}\n` +
+        "Notlar: kanun_no metindir ('4734'). Asıl madde sayısı için tur = 'asil' AND gecis = 0 " +
+        "(gecis > 0: kanun metnine eklenmiş değiştirici kanunların aynı numaralı maddeleri). " +
+        "Yalnızca tek bir SELECT (veya WITH ... SELECT); yorum, ';' zinciri, yazma reddedilir. En çok 200 satır.",
+      inputSchema: {
+        sql: z.string().min(1).max(2000).describe("Tek bir SELECT sorgusu"),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ sql: query }) => {
+      try {
+        const r = await sql(f, query);
+        return { content: [{ type: "text", text: formatTable(r) }], structuredContent: r };
       } catch (e) {
         return errorResult(e);
       }

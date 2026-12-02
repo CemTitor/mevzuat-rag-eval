@@ -1,4 +1,6 @@
 """API testleri: Ollama ve Qdrant yerine sahte fonksiyonlar (servisler kapalıyken de çalışır)."""
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -87,3 +89,24 @@ def test_madde_returns_full_article_and_404(client, monkeypatch):
     assert client.get("/madde", params={"kanun": "4734", "madde": "21"}).json()[0]["text"] == "pazarlık"
     assert client.get("/madde", params={"kanun": "4734", "madde": "999"}).status_code == 404
     assert client.get("/madde", params={"kanun": "../x", "madde": "21"}).status_code == 422
+
+
+def test_sql_select_and_rejection_with_metric(client, monkeypatch):
+    def fake(sql):
+        if not sql.lstrip().upper().startswith("SELECT"):
+            raise api.QueryRejected("Yalnızca SELECT")
+        return {"columns": ["n"], "rows": [[70]], "truncated": False}
+    monkeypatch.setattr(api, "run_query", fake)
+    assert client.post("/sql", json={"sql": "SELECT 70"}).json()["rows"] == [[70]]
+    r = client.post("/sql", json={"sql": "DROP TABLE maddeler"})
+    assert r.status_code == 400 and "SELECT" in r.json()["detail"]
+    # Sayaç modül düzeyinde (testler arasında paylaşılıyor): tam değer değil, en az 1 olduğu kontrol edilir.
+    m = re.search(r"^sql_rejected_total (\S+)$", client.get("/metrics").text, re.M)
+    assert m and float(m.group(1)) >= 1
+
+
+def test_sql_missing_db_is_503(client, monkeypatch):
+    def missing(sql):
+        raise FileNotFoundError("data/mevzuat.db yok. Kurmak için: uv run python -m scripts.build_db")
+    monkeypatch.setattr(api, "run_query", missing)
+    assert client.post("/sql", json={"sql": "SELECT 1"}).status_code == 503

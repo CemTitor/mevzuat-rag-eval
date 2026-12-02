@@ -30,7 +30,7 @@ function text(r: Awaited<ReturnType<Client["callTool"]>>): string {
 test("araçlar listeleniyor ve salt-okunur işaretli", async () => {
   const c = await connect(() => json({}));
   const { tools } = await c.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_madde", "search_mevzuat"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_madde", "query_db", "search_mevzuat"]);
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint === true));
 });
 
@@ -82,4 +82,19 @@ test("API kapalıysa anlaşılır hata (isError), sunucu çökmüyor", async () 
   const r = await c.callTool({ name: "search_mevzuat", arguments: { question: "x" } });
   assert.equal(r.isError, true);
   assert.match(text(r), /ulaşılamadı.*uvicorn/s);
+});
+
+test("query_db tabloyu metin olarak dönüyor, reddedilen sorgu isError", async () => {
+  const c = await connect((url, init) => {
+    assert.equal(url.pathname, "/sql");
+    const { sql } = JSON.parse(String(init?.body));
+    return sql.startsWith("SELECT")
+      ? json({ columns: ["tur", "n"], rows: [["asil", 70], ["ek", 13]], truncated: false })
+      : json({ detail: "Yalnızca SELECT (veya WITH ... SELECT) sorguları çalıştırılabilir." }, 400);
+  });
+  const ok = await c.callTool({ name: "query_db", arguments: { sql: "SELECT tur, COUNT(*) n FROM maddeler GROUP BY tur" } });
+  assert.equal(text(ok), "tur | n\nasil | 70\nek | 13");
+  const bad = await c.callTool({ name: "query_db", arguments: { sql: "DROP TABLE maddeler" } });
+  assert.equal(bad.isError, true);
+  assert.match(text(bad), /Yalnızca SELECT/);
 });
