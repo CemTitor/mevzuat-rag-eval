@@ -177,7 +177,8 @@ def tab_results() -> None:
         m[3].metric("MRR", f"{t['mrr']:.2f}")
 
         st.markdown("**Kategori bazlı**")
-        st.dataframe(pd.DataFrame(summary).T, width="stretch")
+        order = [c for c in summary if c != "TOPLAM"] + ["TOPLAM"]  # TOPLAM her zaman en altta
+        st.dataframe(pd.DataFrame(summary).T.loc[order], width="stretch")
 
         st.markdown("**Soru bazlı**")
         df = pd.DataFrame(rows)
