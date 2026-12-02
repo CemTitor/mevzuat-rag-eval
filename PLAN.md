@@ -8,10 +8,10 @@
 | Gün | Tema | Çıktı | Kapsadığı konular | Durum |
 |---|---|---|---|---|
 | 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
-| 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2 | Prompt sürümleme, halüsinasyon, RAG retrieval eval | 🔄 |
-| 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail | MCP araç/agent mimarisi, TS/JS, SQL | ⬜ |
-| 4 | Ölçüm | Eval runner, kategori bazlı rapor, model karşılaştırması | Open-weight modeller, retrieval değerlendirme | ⬜ |
-| 5 | Dağıtım + hazırlık | Docker, Kubernetes, README | Linux/container/K8s, REST | ⬜ |
+| 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2, zor set, uydurma tuzakları | Prompt sürümleme, halüsinasyon, RAG retrieval eval | ✅ |
+| 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail, zehirli belge testi | MCP araç/agent mimarisi, TS/JS, SQL | 🔄 |
+| 4 | Ölçüm | İçerik doğruluğu (LLM hakem), RAG'siz baz çizgisi, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | ⬜ |
+| 5 | Dağıtım + hazırlık | Docker, minimal Kubernetes, README | Linux/container/K8s, REST | ⬜ |
 
 ## Akış (hedef mimari)
 
@@ -57,16 +57,25 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 2.8 ✅ | Prompt **v2** + değişiklik notu | v1 / v2 aynı sette karşılaştırıldı. **Sonuç:** citation hatası 2 → 0 (`[K1]` etiketiyle; sadece kural yetmedi), yanlış ret (model) 2 → 1, ama yeni hata: 3 çelişkili cevap (atıf + ret cümlesi). **v3** ("ya cevap ya ret") geri gitti: çelişkili 0 ama yanlış ret 1 → 4, citation hatası 0 → 2. En iyisi v2: varsayılan yapıldı, çelişkili cevap kodda uyarıyla gösteriliyor |
 
 
-## Gün 3: MCP, agent, SQL ⬜
+## Kapsam kararı (Gün 2 sonu, 2026-12-02)
+
+Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölçüt: işin projenin bir başlığını (MCP/agent, SQL, güvenlik, değerlendirme, container) **ölçülmüş** olarak gösterip göstermediği ve süresi.
+
+- **Kesin yapılacak:** 3.1, 3.3, 3.4, 3.5, 3.6, 4.4, 4.8, 5.1, 5.5
+- **Kısaltıldı:** 3.2 (önce stdio, HTTP vakit kalırsa), 4.5 (3 yerine 2 model), 5.2 (minimal), 5.3 ve 5.4 (uygulanmaz, manifest taslağı + anlatım)
+- **Bilinçli olarak yapılmıyor** (gerekçesiyle, aşağıda ⛔)
+- **Süre daralırsa çıkarma sırası:** önce 4.5, sonra 5.2 (yalnız Docker kalır), en son 3.2. 4.4, 3.4 ve 3.6'ya dokunulmaz.
+
+## Gün 3: MCP, agent, SQL 🔄
 
 | # | İş | Bitti sayılır |
 |---|---|---|
 | 3.1 | TypeScript MCP server (`search_mevzuat`, `get_madde`) | MCP Inspector ile araçlar görünüyor |
-| 3.2 | Transport: **stdio** ve **Streamable HTTP** | İkisiyle de çalışıyor, farkı anlatabiliyorum |
+| 3.2 | Transport: **stdio**; Streamable HTTP vakit kalırsa | stdio ile çalışıyor, HTTP farkını anlatabiliyorum (kısaltıldı) |
 | 3.3 | SQL aracı `query_db` (SQLite/PostgreSQL) | Sadece SELECT, salt-okunur kullanıcı |
 | 3.4 | SQL guardrail testleri | `DROP`, `;` zincirleme, yorum hileleri reddediliyor |
 | 3.5 | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru |
-| 3.6 | **Zehirli belge** testi (dolaylı prompt injection) | Sahte belgeye uyulmadığı ölçüldü |
+| 3.6 | **Zehirli belge** testi (dolaylı prompt injection) | Sahte belgeye uyulmadığı ölçüldü. Kural prompt'ta var (v2 kural 6), etkisi henüz ölçülmedi |
 
 
 ## Gün 4: Ölçüm ve model karşılaştırması ⬜
@@ -76,11 +85,12 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | 4.1 | ✅ **17 ek soru** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru (Gün 1'de yapıldı) |
 | 4.2 | ✅ Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor (Gün 1'de yapıldı; Gün 2-4'te yeni retriever'larla çalıştırılacak) |
 | 4.3 | ✅ Köken bazlı rapor (`llm_draft_reviewed` / `claude_assisted_reviewed`) | Sızıntı payı sayıyla görünüyor (Gün 1'de yapıldı) |
-| 4.4 | Faithfulness (cevap sadakati) ölçümü | Prompt v1 / v2 tablosu |
-| 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 · Gemma | Doğruluk + hız tablosu |
-| 4.6 | Chunk boyutu deneyi (800 / 1500 / madde bütünü) | Seçimin sayısal gerekçesi |
-| 4.7 | CI kapısı: Recall düşerse build kırılır | GitHub Actions veya yerel betik |
+| 4.4 | Faithfulness (cevap sadakati) ölçümü: LLM hakem, `answer_hint` ile karşılaştırma | Golden + zor set için içerik doğruluğu. **Öncelik 1:** Gün 2'de h02 yanlış olduğu halde tüm kod kontrollerinden temiz geçti |
+| 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 8B | Doğruluk + hız tablosu (kısaltıldı: 3 yerine 2 model; her model GB'larca indirme + uzun eval) |
+| 4.6 ⛔ | Chunk boyutu deneyi (800 / 1500 / madde bütünü) | **Yapılmıyor.** Her boyut için yeniden ingest + tüm ölçümler gerekiyor. Madde bazlı parçalamanın gerekçesi yapısal: kanunun doğal birimi madde, atıf ve eval etiketleri maddeye yapılıyor; uzun maddeler zaten parçalanıyor |
+| 4.7 ⛔ | CI kapısı: Recall düşerse build kırılır | **Yapılmıyor** (vakit kalırsa yerel eşik betiği). GitHub Actions'ta Ollama + Qdrant + embedding modeli çalıştırmak bu süreye sığmıyor; fikir anlatılabilir: eval zaten tek komut ve sonuç `metrics.json`'da |
 | 4.8 | **RAG'siz baz çizgisi:** aynı sorular (1) belgesiz, (2) 4982'nin tamamı bağlamda, (3) RAG ile | Üç yöntemin doğruluk, hız ve kaynak gösterme tablosu |
+| 4.9 | (Opsiyonel, en son) Sorgu yeniden yazma: LLM soruyu kanun diline çevirip öyle arar | Zor sette h03, h07 kaçışları çözülüyor mu; golden'ı bozuyor mu |
 
 
 ## Gün 5: Dağıtım ve hazırlık ⬜
@@ -88,10 +98,10 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 | # | İş | Bitti sayılır |
 |---|---|---|
 | 5.1 | Dockerfile (API + MCP server) | Konteynerde çalışıyor |
-| 5.2 | Kubernetes (kind veya OrbStack): Deployment, Service, probe'lar, limitler | `kubectl get pods` hepsi Running |
-| 5.3 | Qdrant için PersistentVolume, ConfigMap/Secret | Pod silinince veri duruyor |
+| 5.2 | Kubernetes (OrbStack), minimal: Deployment, Service, probe'lar (`/health` hazır, 2.7) | `kubectl get pods` hepsi Running (kısaltıldı) |
+| 5.3 | Qdrant için PersistentVolume, ConfigMap/Secret | Manifest taslağı + anlatım, uygulanmıyor (kısaltıldı) |
 | 5.4 | HPA ve NetworkPolicy taslağı | Manifest hazır, anlatabiliyorum |
-| 5.5 | **README**: sayılar önce, "işe yaramayanlar" bölümü | 1 dakikada proje anlaşılıyor |
+| 5.5 | **README**: sayılar önce, "işe yaramayanlar" bölümü (hibrit, v3 prompt, iyimser golden) ve "bilinçli olarak yapılmayanlar" | 1 dakikada proje anlaşılıyor |
 | 5.6 | `SOZLUK.md` son tekrar | Hiçbir terimde takılmıyorum |
 
 ---
@@ -100,4 +110,4 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 
 - [x] **17 soru** (parafraz 7, cok_madde 5, cevapsiz 5) eklendi. Köken `claude_assisted_reviewed` olarak işlendi (soruları Claude yardımıyla yazdım, ben onayladım).
 - [x] `uv run python -m scripts.review_eval --check` ile etiketleri doğrula
-- [ ] Gün 2'de golden sete birkaç zor soru ekle (mevzuata bakarak, kelime örtüşmesi az olan)
+- [x] Gün 2'de zor sorular eklendi (`eval/hard.jsonl`, 10 soru; ayrı dosya, golden hash'i korundu)

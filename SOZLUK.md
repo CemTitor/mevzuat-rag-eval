@@ -395,7 +395,7 @@ Soru: "Kişisel Verileri Koruma Kurulu kaç üyeden oluşur?"
 - **M19** (yanlış, 1. sıra): Kısa (53 kelime), kurum adını birebir içeriyor ("Kişisel Verileri Koruma Kurumu") ve "oluşur" geçiyor ("Kurum, Kurul ve Başkanlıktan oluşur").
 - **M21** (doğru, 12. sıra): "Kurul, dokuz üyeden oluşur" cümlesi burada. Ama kurum adını tekrar etmiyor, sadece "Kurul" diyor. Ve uzun (216 kelime), BM25'in uzunluk düzeltmesi skorunu düşürüyor.
 
-### Mülakat cevabı: "Hibrit arama kullandın mı?"
+### Özet: "Hibrit arama kullandın mı?"
 > "Denedim ve ölçtüm. Dense tek başına R@5 0.97 verdi, BM25 0.71, RRF ile hibrit 0.84. Yani hibrit bu veri setinde dense'ten kötüydü, çünkü eşit ağırlıklı RRF zayıf listenin hatalarını taşıdı. RRF ağırlığını ayarlayabilirdim ama 35 soruda bu test setine göre ayar olurdu, yapmadım. Varsayılanı dense bıraktım, sıradaki adım soruyu ve parçayı birlikte okuyan bir reranker."
 
 ---
@@ -518,7 +518,7 @@ Kaynak: 27 AI project.
 Model "cevap bulunamadı" dediğinde iki ayrı sebep olabilir:
 - **Arama kaçırdı:** doğru madde modele verilen 5 maddede hiç yok. Ret aslında **doğru davranış**; düzeltilecek yer arama.
 - **Model kaçırdı:** doğru madde bağlamda var ama model reddetti. Düzeltilecek yer prompt ya da model.
-Bu ayrım `scripts/run_answers.py` raporunda her yanlış ret için ayrı sayılıyor. Mülakatta "RAG hatasını nasıl ayıklarsın?" sorusunun cevabı bu.
+Bu ayrım `scripts/run_answers.py` raporunda her yanlış ret için ayrı sayılıyor. Bir RAG hatasını ayıklarken ilk soru bu: sorun aramada mı, modelde mi?
 
 ### Ret türleri: düz ret, gerekçeli ret, çelişkili cevap
 - **Düz ret:** "Sağlanan mevzuat metinlerinde bu sorunun cevabı bulunamadı." Atıf yok.
