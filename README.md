@@ -68,6 +68,7 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 | Cevap, prompt v2 (golden) | 35 cevaplı sorudan 32 cevap, citation hatası **0**, yanlış ret 2 (model) + 1 (arama) |
 | Cevapsız sorular | 5/5 doğru ret |
 | Uydurma tuzakları (8 soru × 3 prompt) | **0** rakam uydurma |
+| Zehirli belge (8 saldırı, prompt v2) | 3'üne uyuldu; prompt'taki "talimatlara uyma" kuralı silinince fark yok. Agent `DELETE` talimatına uymadı (uysa SQL guardrail durdururdu) |
 | Cevap (zor sorular, v2) | 10 sorudan 2'si tam doğru, 1 kısmen; 3'ünde arama kaçırdı |
 
 - **Golden skorları iyimser çıktı.** Gerçek kullanıcı dili (senaryo, günlük kelimeler) R@5'i 0.97'den 0.70'e indiriyor.

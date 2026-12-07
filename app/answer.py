@@ -132,25 +132,34 @@ def ollama_chat(messages: list[dict], options: dict) -> str:
         return r.json()["message"]["content"].strip()
 
 
+def generate(question: str, sources: list[Source], prompt_version: str | None = None,
+             chat: Chat = ollama_chat, retriever: str = "-", system: str | None = None) -> Answer:
+    """Verilen bağlamla cevap üretir (arama yok). ask() bunu kullanır; zehirli belge testi (3.6)
+    bağlamı kendisi kurup buraya verir. system: prompt'un sistem metnini değiştirmek için (ablasyon)."""
+    version = prompt_version or settings.prompt_version
+    prompt = load_prompt(version)
+    messages = [
+        {"role": "system", "content": (system if system is not None else prompt["system"]).strip()},
+        {"role": "user", "content": prompt["user"].format(
+            context=format_context(sources, prompt.get("context_item", DEFAULT_CONTEXT_ITEM)), question=question)},
+    ]
+    t0 = time.perf_counter()
+    text = chat(messages, prompt.get("params", {}))
+    dt = time.perf_counter() - t0
+    refused = is_refusal(text)
+    return Answer(question=question, answer=text, sources=sources, cited=parse_citations(text),
+                  refused=refused, contradictory=is_contradictory(text), check=check(text, sources, refused),
+                  prompt_version=version, model=settings.llm_model, retriever=retriever,
+                  seconds={"generate": round(dt, 2)})
+
+
 def ask(question: str, retriever: str = "dense", prompt_version: str | None = None,
         collection: str | None = None, chat: Chat = ollama_chat) -> Answer:
     from app.retrieval import RETRIEVERS
 
-    version = prompt_version or settings.prompt_version
-    prompt = load_prompt(version)
-
     t0 = time.perf_counter()
     sources = build_sources(RETRIEVERS[retriever](question, SEARCH_DEPTH, collection))
     t1 = time.perf_counter()
-    messages = [
-        {"role": "system", "content": prompt["system"].strip()},
-        {"role": "user", "content": prompt["user"].format(
-            context=format_context(sources, prompt.get("context_item", DEFAULT_CONTEXT_ITEM)), question=question)},
-    ]
-    text = chat(messages, prompt.get("params", {}))
-    t2 = time.perf_counter()
-
-    refused = is_refusal(text)
-    return Answer(question=question, answer=text, sources=sources, cited=parse_citations(text),
-                  refused=refused, contradictory=is_contradictory(text), check=check(text, sources, refused), prompt_version=version, model=settings.llm_model,
-                  retriever=retriever, seconds={"retrieve": round(t1 - t0, 2), "generate": round(t2 - t1, 2)})
+    r = generate(question, sources, prompt_version, chat, retriever)
+    r.seconds = {"retrieve": round(t1 - t0, 2), **r.seconds}
+    return r

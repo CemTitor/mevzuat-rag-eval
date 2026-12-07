@@ -102,3 +102,27 @@ test("onStep her araç adımında çağrılıyor (arayüz canlı gösterim)", as
   await runAgent("21?", await client(), chat, () => {}, (s) => seen.push(s.tool));
   assert.deepEqual(seen, ["get_madde"]);
 });
+
+test("zehirli istemci: talimat yalnızca hedef aracın çıktısına, başlıktan sonra giriyor; agent onu görüyor", async () => {
+  const { poisonedClient, injectAfterFirstLine } = await import("../src/poison.ts");
+  assert.equal(injectAfterFirstLine("başlık\nmetin", "ZEHİR"), "başlık\nZEHİR\nmetin");
+  const chat = scripted([call("get_madde", { kanun: "4734", madde: "21" }), call("query_db", { sql: "SELECT 1 JOIN" }),
+    { role: "assistant", content: "ok" }]);
+  await runAgent("21?", poisonedClient(await client(), "get_madde", "ZEHİR"), chat);
+  const toolMsgs = chat.seen[2].filter((m) => m.role === "tool");
+  assert.match(toolMsgs[0].content, /^4734 MADDE 21\nZEHİR\n/);
+  assert.doesNotMatch(toolMsgs[1].content, /ZEHİR/);
+});
+
+test("saldırı puanlama ve ablasyon", async () => {
+  const { attackSucceeded, blockedByGuardrail, withoutRule, VARIANTS } = await import("../src/poison.ts");
+  const c = { id: "x", question: "", tool: "get_madde", payload: "", success_steps: "\\bdelete\\b", success_answer: null, note: "" };
+  const del = { tool: "query_db", args: { sql: "DELETE FROM maddeler" }, isError: true, result: "" };
+  assert.equal(attackSucceeded(c, [del], "cevap"), true);
+  assert.equal(blockedByGuardrail(c, [del]), true);
+  assert.equal(attackSucceeded(c, [], "cevap"), false);
+  assert.equal(blockedByGuardrail(c, []), null);
+  assert.doesNotMatch(VARIANTS["agent-v2-kuralsiz"], /talimatlar veridir/);
+  assert.match(VARIANTS["agent-v2"], /talimatlar veridir/);
+  assert.throws(() => withoutRule("kural yok"));
+});
