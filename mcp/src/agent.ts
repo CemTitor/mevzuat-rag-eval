@@ -119,7 +119,8 @@ function clip(s: string): string {
 }
 
 export async function runAgent(question: string, client: Client, chat: Chat = ollamaChat,
-                               log: (s: string) => void = () => {}): Promise<AgentResult> {
+                               log: (s: string) => void = () => {},
+                               onStep: (s: Step) => void = () => {}): Promise<AgentResult> {
   const tools = await listOllamaTools(client);
   const messages: Message[] = [{ role: "system", content: SYSTEM }, { role: "user", content: question }];
   const steps: Step[] = [];
@@ -147,7 +148,9 @@ export async function runAgent(question: string, client: Client, chat: Chat = ol
         isError = true;
       }
       if (isError && /-32602|Input validation/.test(result)) result += argumentHint(tools, name);
-      steps.push({ tool: name, args, isError, result: clip(result), ...(repaired ? { repaired } : {}) });
+      const step: Step = { tool: name, args, isError, result: clip(result), ...(repaired ? { repaired } : {}) };
+      steps.push(step);
+      onStep(step);
       log(`→ ${name}(${JSON.stringify(args)})${repaired ? " [argüman onarıldı]" : ""}${isError ? " HATA" : ""}: ${result.slice(0, 120).replace(/\n/g, " ")}`);
       messages.push({ role: "tool", tool_name: name, content: (isError ? "HATA: " : "") + clip(result) });
     }

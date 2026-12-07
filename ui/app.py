@@ -3,7 +3,7 @@
   uv run --group ui streamlit run ui/app.py
   (reranker'lı arama/eval için: uv run --group ui --group rerank streamlit run ui/app.py)
 
-Sekmeler: Soru sor, Arama, Eval sonuçları, Karşılaştırma, Soru seti.
+Sekmeler: Agent, Soru sor, Arama, Eval sonuçları, Karşılaştırma, Soru seti.
 Veriyi results/ ve eval/ altındaki dosyalardan okur; yeni mantık içermez, scripts/ ile aynı
 fonksiyonları kullanır.
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -67,10 +68,37 @@ def short(source: str, madde: str) -> str:
     return f"{source.split('_')[0]} {madde}"
 
 
+# ---------- hangi sekme hangi parçayı kullanıyor ----------
+
+# Sistem parçaları (sabit sıra). Her sekmenin başında kullanılanlar renkli, kullanılmayanlar gri ve üstü çizili.
+PARTS = {
+    "arama": ("Arama", "blue", ":material/search:"),          # Qdrant/BM25 (app/retrieval.py)
+    "llm": ("LLM", "violet", ":material/psychology:"),        # Qwen cevap üretimi (Ollama)
+    "arac": ("Araç çağrısı (MCP)", "orange", ":material/build:"),  # model aracı kendisi seçer (mcp/)
+    "sql": ("SQL", "green", ":material/database:"),           # SQLite istatistik (app/db.py)
+}
+TAB_PARTS = {
+    "Agent": ("arama", "llm", "arac", "sql"),
+    "Soru sor": ("arama", "llm"),
+    "Arama": ("arama",),
+    "Eval sonuçları": ("arama",),
+    "Karşılaştırma": (),
+    "Soru seti": (),
+}
+
+
+def _uses(tab: str, note: str = "") -> None:
+    used = TAB_PARTS[tab]
+    badges = [f":{color}-badge[{icon} {label}]" if key in used else f":gray-badge[~~{label}~~]"
+              for key, (label, color, icon) in PARTS.items()]
+    st.markdown("Kullanılan: " + " ".join(badges) + (f"  \n:small[{note}]" if note else ""))
+
+
 # ---------- sekme 0: soru sor (cevap üretimi) ----------
 
 def tab_ask() -> None:
     st.subheader("Soru sor")
+    _uses("Soru sor", "Sabit akış: her soruda önce arama, sonra LLM. Model araç seçmez.")
     st.caption("Arama → ilk 5 madde → Qwen → [n] kaynaklı cevap (`app/answer.py`). Üretim soru başına ~8-20 sn.")
     golden = read_jsonl(GOLDEN)
     examples = ["(kendi sorunu yaz)"] + [f"{g['id']} · {g['category']} · {g['question']}" for g in golden]
@@ -121,10 +149,103 @@ def tab_ask() -> None:
             st.text(s.text)
 
 
+# ---------- sekme: agent (MCP + araç kullanımı) ----------
+
+AGENT_SET = ROOT / "eval" / "agent.jsonl"
+MCP_DIR = ROOT / "mcp"
+TOOL_ICONS = {"query_db": ":material/database:", "get_madde": ":material/article:",
+              "search_mevzuat": ":material/search:"}
+
+
+def _agent_events(question: str):
+    """TS agent'ını (mcp/scripts/agent.ts --json) alt süreç olarak çalıştırır, satır satır olay döner.
+    Agent mantığı TS tarafında kalır; arayüz yalnızca olayları gösterir (terminalle aynı davranış)."""
+    p = subprocess.Popen(["node", "scripts/agent.ts", "--json", question], cwd=MCP_DIR,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    assert p.stdout is not None
+    for line in p.stdout:
+        if line.strip():
+            yield json.loads(line)
+    if p.wait() != 0 and p.stderr is not None:
+        err = p.stderr.read().strip()
+        if err:
+            yield {"type": "error", "message": err[-1500:]}
+
+
+def _show_step(s: dict, state: str = "complete") -> None:
+    label = f"{s['tool']}  ·  {'hata' if s['isError'] else 'tamam'}" + ("  ·  argüman onarıldı" if s.get("repaired") else "")
+    with st.status(label, type="step", state="error" if s["isError"] else state):
+        st.code(s["args"].get("sql") or json.dumps(s["args"], ensure_ascii=False), language="sql" if "sql" in s["args"] else "json")
+        st.text(s["result"])
+
+
+def tab_agent() -> None:
+    st.subheader("Agent")
+    _uses("Agent", "Model hangi aracı kullanacağına kendisi karar verir; arama ve SQL birer araç.")
+    st.caption("Qwen araçları kendisi seçer: `query_db` (SQL istatistik), `get_madde` (madde metni), "
+               "`search_mevzuat` (anlamsal arama). Araçlar MCP sunucusundan (`mcp/src/server.ts`) gelir, "
+               "o da bu API'yi çağırır. Gerekenler: `uv run uvicorn app.api:app --port 8000`, Ollama, Node.")
+    examples = read_jsonl(AGENT_SET)
+    options = ["(kendi sorunu yaz)"] + [f"{e['id']} · {e['question']}" for e in examples]
+    pick = st.selectbox("Hazır soru (agent eval setinden)", options, key="agent_pick")
+    default = "" if pick == options[0] else pick.split(" · ", 1)[1]
+    with st.form("agent"):
+        q = st.text_area("Soru", value=default, height=80,
+                         placeholder="4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?")
+        go = st.form_submit_button("Çalıştır", type="primary")
+
+    if go and q.strip():
+        result, steps = None, []
+        with st.chat_message("assistant", avatar=":material/smart_toy:"):
+            with st.status(":shimmer[Araçlar çalışıyor]", type="compact", expanded=True) as box:
+                try:
+                    for ev in _agent_events(q.strip()):
+                        if ev["type"] == "step":
+                            steps.append(ev)
+                            _show_step(ev)
+                        elif ev["type"] == "result":
+                            result = ev
+                        else:
+                            st.error(ev.get("message", "bilinmeyen hata"))
+                except FileNotFoundError:
+                    st.error("`node` bulunamadı. Node 22+ kurulu ve PATH'te olmalı.")
+                box.update(label=f"{len(steps)} araç çağrısı", state="complete" if result else "error",
+                           expanded=False)
+        st.session_state["agent_last"] = {"question": q.strip(), "result": result, "steps": steps}
+        if result is None:
+            st.error("Agent sonuç üretmedi. API (8000) ve Ollama çalışıyor mu? `curl localhost:8000/health`")
+            return
+
+    last = st.session_state.get("agent_last")
+    if not last or not last["result"]:
+        return
+    r = last["result"]
+    if not go:  # önceki çalıştırma: adımları yeniden göster
+        with st.chat_message("assistant", avatar=":material/smart_toy:"):
+            with st.status(f"{len(r['steps'])} araç çağrısı", type="compact", state="complete"):
+                for s in r["steps"]:
+                    _show_step(s)
+    (st.warning if r["stoppedBy"] == "max_steps" else st.success)(
+        "Adım sınırına ulaşıldı." if r["stoppedBy"] == "max_steps" else "Cevap")
+    st.markdown(r["answer"])
+    st.caption(f"`{r['model']}` · prompt `{r['prompt']}` · {len(r['steps'])} araç · {r['modelCalls']} model çağrısı · "
+               f"{r['seconds']} sn · bitiş: {r['stoppedBy']}")
+    ex = next((e for e in examples if e["question"] == last["question"]), None)
+    if ex:
+        used = [s["tool"] for s in r["steps"]]  # agent_eval.ts ile aynı kural
+        tools_ok = any(all(t in used for t in combo) for combo in ex["tools_any_of"])
+        facts = [(f, bool(re.search(f, r["answer"], re.IGNORECASE))) for f in ex["facts"]]
+        st.info(f"Eval setinde **{ex['id']}** · beklenen araçlar: "
+                + " veya ".join("+".join(c) for c in ex["tools_any_of"])
+                + f" → {'✅' if tools_ok else '❌'} · beklenen bilgiler: "
+                + ", ".join(f"`{f}` {'✅' if ok else '❌'}" for f, ok in facts))
+
+
 # ---------- sekme 1: arama ----------
 
 def tab_search() -> None:
     st.subheader("Arama")
+    _uses("Arama", "LLM yok: yalnızca bulunan maddeler.")
     c1, c2, c3 = st.columns([5, 2, 1])
     q = c1.text_input("Soru", placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
     method = c2.selectbox("Yöntem", _retrievers(), help="dense: varsayılan · *_rerank: torch gerekir, "
@@ -158,6 +279,7 @@ def tab_search() -> None:
 
 def tab_results() -> None:
     st.subheader("Eval sonuçları")
+    _uses("Eval sonuçları", "Kayıtlı sonuçları okur; arama yalnızca yeni eval çalıştırınca.")
     runs = list_runs()
     if not runs:
         st.info("Henüz sonuç yok. Aşağıdan bir eval çalıştır.")
@@ -243,6 +365,7 @@ def _retrievers() -> list[str]:
 
 def tab_compare() -> None:
     st.subheader("Karşılaştırma")
+    _uses("Karşılaştırma", "Model çalışmaz: kayıtlı sonuçlar (results/).")
     runs = list_runs()
     chosen = st.multiselect("Çalıştırmalar", runs, default=runs)
     if not chosen:
@@ -326,6 +449,7 @@ def tab_golden() -> None:
     from scripts.difficulty import CLASSES, difficulty_table, golden_hash, load_runs
 
     st.subheader("Soru seti")
+    _uses("Soru seti", "Model çalışmaz: eval/golden.jsonl ve kayıtlı sonuçlar.")
     rows = read_jsonl(GOLDEN)
     runs = load_runs()
     diff = {d["id"]: d for d in difficulty_table(runs)}
@@ -392,7 +516,11 @@ def tab_golden() -> None:
 
 
 st.title("⚖️ Mevzuat Asistanı")
-t0, t1, t2, t3, t4 = st.tabs(["Soru sor", "Arama", "Eval sonuçları", "Karşılaştırma", "Soru seti"])
+ta, t0, t1, t2, t3, t4 = st.tabs([":material/smart_toy: Agent", ":material/chat: Soru sor", ":material/search: Arama",
+                                  ":material/analytics: Eval sonuçları", ":material/compare_arrows: Karşılaştırma",
+                                  ":material/list: Soru seti"])
+with ta:
+    tab_agent()
 with t0:
     tab_ask()
 with t1:

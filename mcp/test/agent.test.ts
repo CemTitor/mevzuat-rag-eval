@@ -95,3 +95,10 @@ test("argumentHint beklenen düz biçimi ve bilinmeyen aracı söylüyor", () =>
   assert.match(argumentHint(TOOLS, "get_madde"), /"kanun": "4734" \| "657", "madde": string/);
   assert.match(argumentHint(TOOLS, "yok"), /Böyle bir araç yok. Araçlar: get_madde/);
 });
+
+test("onStep her araç adımında çağrılıyor (arayüz canlı gösterim)", async () => {
+  const seen: string[] = [];
+  const chat = scripted([call("get_madde", { kanun: "4734", madde: "21" }), { role: "assistant", content: "ok" }]);
+  await runAgent("21?", await client(), chat, () => {}, (s) => seen.push(s.tool));
+  assert.deepEqual(seen, ["get_madde"]);
+});
