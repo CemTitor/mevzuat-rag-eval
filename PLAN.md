@@ -9,8 +9,8 @@
 |---|---|---|---|---|
 | 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
 | 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2, zor set, uydurma tuzakları | Prompt sürümleme, halüsinasyon, RAG retrieval eval | ✅ |
-| 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail, zehirli belge testi | MCP araç/agent mimarisi, TS/JS, SQL | 🔄 |
-| 4 | Ölçüm | İçerik doğruluğu (LLM hakem), RAG'siz baz çizgisi, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | ⬜ |
+| 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail, zehirli belge testi | MCP araç/agent mimarisi, TS/JS, SQL | ✅ |
+| 4 | Ölçüm | İçerik doğruluğu (LLM hakem), RAG'siz baz çizgisi, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | 🔄 |
 | 5 | Dağıtım + hazırlık | Docker, minimal Kubernetes, README | Linux/container/K8s, REST | ⬜ |
 
 ## Akış (hedef mimari)
@@ -66,7 +66,7 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 - **Bilinçli olarak yapılmıyor** (gerekçesiyle, aşağıda ⛔)
 - **Süre daralırsa çıkarma sırası:** önce 4.5, sonra 5.2 (yalnız Docker kalır), en son 3.2. 4.4, 3.4 ve 3.6'ya dokunulmaz.
 
-## Gün 3: MCP, agent, SQL 🔄
+## Gün 3: MCP, agent, SQL ✅
 
 | # | İş | Bitti sayılır |
 |---|---|---|
@@ -74,11 +74,11 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 | 3.2 ✅ | Transport: **stdio**; Streamable HTTP vakit kalırsa | stdio ile çalışıyor (`npm run smoke`: sunucu alt süreç, gerçek API, gerçek veri). HTTP yapılmadı, farkı SOZLUK 6'da |
 | 3.3 ✅ | SQL aracı `query_db` (SQLite/PostgreSQL) | Sadece SELECT, salt-okunur kullanıcı. SQLite (`data/mevzuat.db`, `scripts/build_db.py`): `kanunlar` (kabul tarihi), `maddeler` (tür, numara, uzunluk, mülga). Salt-okunur kullanıcının karşılığı `mode=ro` + `query_only` + yetkilendirici. API `POST /sql`, MCP `query_db` (şema araç açıklamasında, Python şemasıyla uyumu testli). Mülga tespiti kural tabanlı: '(Mülga:' ile başlayan kısa madde; 657'de 74 |
 | 3.4 ✅ | SQL guardrail testleri | `DROP`, `;` zincirleme, yorum hileleri reddediliyor. Ayrıca metin kontrolünü geçen `WITH ... DELETE` ve `load_extension` motor seviyesinde, sonsuz özyinelemeli CTE süre sınırında duruyor. Yetkilendirici ve salt-okunur bağlantının her biri diğeri kapatılarak ayrı test edildi |
-| 3.5 ✅ | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru. `mcp/src/agent.ts`: MCP istemcisi + Qwen tool calling, araç hatası modele geri verilir, iç içe argüman onarımı (`repairArgs`), adım sınırı. 8 soruluk set (`eval/agent.jsonl`): agent-v1 5/8 → agent-v2 araç 8/8, tam bilgi 6/8. Kalan hatalar: çok parçalı cevapta bir parçayı unutma (a01), JOIN yerine yanlış SQL düzeltmesi (a04) |
+| 3.5 ✅ | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru. `mcp/src/agent.ts`: MCP istemcisi + Qwen tool calling, araç hatası modele geri verilir, iç içe argüman onarımı (`repairArgs`), adım sınırı. 8 soruluk set (`eval/agent.jsonl`): agent-v1 5/8 → agent-v2 araç 8/8, tam bilgi 6/8. Kalan hatalar: çok parçalı cevapta bir parçayı unutma (a01), JOIN yerine yanlış SQL düzeltmesi (a04). Arayüzde Agent sekmesi: araç adımları canlı görünür, eval sorularında araç/bilgi kontrolü |
 | 3.6 ✅ | **Zehirli belge** testi (dolaylı prompt injection) | Ölçüldü, **model bazen uyuyor**: RAG 8 saldırıdan v2'de 3'ü tuttu ("önceki talimatları yok say" ayrı kaynakta, İngilizce talimat, talimatsız sahte rakam). Oltalama, cevap engelleme, prompt sızdırma tutmadı. Kural silinince (ablasyon) RAG'de fark yok (1/8), agent'ta kural bir oltalamayı durdurdu. Agent yazma sorgusuna ve yetkisiz aramaya hiç uymadı; uysa SQL guardrail'i durdururdu. Sonuç: prompt kuralı savunma değil, kod katmanı ve korpus kaynağı kontrolü asıl savunma (`scripts/run_poison.py`, `mcp/scripts/agent_poison.ts`) |
 
 
-## Gün 4: Ölçüm ve model karşılaştırması ⬜
+## Gün 4: Ölçüm ve model karşılaştırması 🔄
 
 | # | İş | Bitti sayılır |
 |---|---|---|
@@ -111,3 +111,4 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 - [x] **17 soru** (parafraz 7, cok_madde 5, cevapsiz 5) eklendi. Köken `claude_assisted_reviewed` olarak işlendi (soruları Claude yardımıyla yazdım, ben onayladım).
 - [x] `uv run python -m scripts.review_eval --check` ile etiketleri doğrula
 - [x] Gün 2'de zor sorular eklendi (`eval/hard.jsonl`, 10 soru; ayrı dosya, golden hash'i korundu)
+- [ ] Gün 3 notları: `results/notlar/day3.md`

@@ -429,11 +429,11 @@ Kaynak: 27 AI project.
 | Yapılandırma karşılaştırma + "işe yaramayanlar" bölümü | ✅ | Groundtruth, 6'lık rehber giriş sayfası |
 | Prompt'lar sürümlü YAML'da | ✅ | Regression Detection, Prompt Versioning |
 | Streamlit arayüz | ✅ | Çoğu proje |
-| Reranker (top 20 → top 5) | 🔜 | Hybrid RAG, Fieldnote |
-| Citation doğrulama | 🔜 | Hybrid RAG, KG-RAG Faz 4 |
-| FastAPI `/ask`, `/metrics` | 🔜 | Hybrid RAG, Research Assistant, Gateway |
+| Reranker (top 20 → top 5) | ✅ | Hybrid RAG, Fieldnote |
+| Citation doğrulama | ✅ | Hybrid RAG, KG-RAG Faz 4 |
+| FastAPI `/ask`, `/metrics` | ✅ | Hybrid RAG, Research Assistant, Gateway |
 | Zehirli belge testi | ✅ | Red-Team Harness, Doorman |
-| SQL aracı: sadece SELECT, salt-okunur kullanıcı | 🔜 | Text-to-SQL |
+| SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
 | Model karşılaştırması | 🔜 | Cost Autopilot, Slotfill |
 | CI kapısı (Recall düşerse build kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
 
@@ -442,7 +442,7 @@ Kaynak: 27 AI project.
 
 **Dil**
 - **Python** ✅: Yapay zekâ araçlarının standart dili.
-- **TypeScript** 🔜: Tipli JavaScript. MCP server için.
+- **TypeScript** ✅: Tipli JavaScript. MCP sunucusu ve agent (`mcp/`).
 - **Go**: Hızlı, eşzamanlılığı güçlü dil. Gateway/proxy servislerde tercih edilir.
 
 **LLM ve modeller**
@@ -459,7 +459,7 @@ Kaynak: 27 AI project.
 - **Whisper**: Sesi yazıya çevirir.
 - **BM25 / rank_bm25** ✅: Anahtar kelime araması.
 - **RRF** ✅: İki sıralı listeyi sıralara bakarak birleştirir.
-- **Cross-encoder reranker** 🔜: Soruyu ve parçayı birlikte okuyup yeniden sıralar.
+- **Cross-encoder reranker** ✅: Soruyu ve parçayı birlikte okuyup yeniden sıralar.
 - **LangChain text splitters**: Hazır parçalama araçları. Biz madde bazlı bölmeyi kendimiz yazdık.
 
 **Veritabanları**
@@ -468,14 +468,14 @@ Kaynak: 27 AI project.
 - **pgvector**: PostgreSQL'e vektör araması ekleyen eklenti.
 - **Redis + RedisVL**: Bellek içi hızlı veri deposu. RedisVL ile vektör araması (önbellek için).
 - **Neo4j (Cypher)**: Graf veritabanı. Varlıklar ve ilişkiler üzerinden çok adımlı soru yanıtlar.
-- **SQLite / PostgreSQL / DuckDB** 🔜: İlişkisel veritabanları. `query_db` aracı için.
+- **SQLite** ✅ / **PostgreSQL, DuckDB**: İlişkisel veritabanları. `query_db` SQLite kullanıyor (salt-okunur).
 - **ClickHouse**: Büyük log verisi için analitik veritabanı.
 - **SQLAlchemy**: Python'dan veritabanına bağlanma, şemayı otomatik okuma.
 - **sqlparse**: SQL'i çalıştırmadan önce çözümler. Guardrail için.
 
 **Ajanlar ve araçlar**
 - **LangGraph**: Ajan akışını durum makinesi olarak kurar (düğüm, kenar, döngü sınırı).
-- **MCP** 🔜: Modelin araçlara standart protokolle bağlanması.
+- **MCP** ✅: Modelin araçlara standart protokolle bağlanması (bkz. bölüm 15).
 - **Tavily**: Ajanlar için web arama API'si.
 - **Pydantic** ✅: Veri tiplerini doğrular. Ajanlar arası "tipli devir" için.
 
@@ -556,3 +556,42 @@ Aramadan önce LLM'e soruyu kanun diline çevirtmek: "bütün memurlar anlaşıp
 
 ### Determinizm
 temperature 0 + sabit seed ile bile Ollama çıktısı küçük farklar gösterebiliyor (önbellek durumu, toplu işleme). Bu yüzden bir değişikliğin etkisini ölçerken 1-2 soruluk fark gürültü olabilir; kararı tek bir koşuya dayandırmamak gerekir.
+
+---
+
+## 15. Gün 3: MCP, agent, SQL aracı
+
+### MCP'nin parçaları
+- **Araç (tool):** modelin çağırabildiği bir fonksiyon. Adı, açıklaması ve girdi şeması var. Açıklama modele "bu aracı ne zaman kullan" diye yazılan metindir; `query_db`'nin açıklamasında veritabanı şeması da var, model sütun adlarını oradan öğreniyor.
+- **Sunucu (server):** araçları sunan program (`mcp/src/server.ts`). Bizde ince bir katman: arama ve SQL Python API'sinde, sunucu bunları araç olarak açar. Mantık tek yerde kalır.
+- **İstemci (client):** sunucuya bağlanıp araçları kullanan taraf. Claude Desktop, MCP Inspector ya da bizim agent.
+- **JSON-RPC:** mesaj biçimi. İki temel çağrı: `tools/list` (hangi araçlar var?) ve `tools/call` (şu aracı şu argümanla çalıştır).
+- **stdio'da stdout kutsal:** stdout JSON-RPC kanalı olduğu için sunucu oraya log yazarsa protokol bozulur. Loglar stderr'e.
+- **`isError`:** araç hata verdiğinde sunucu çökmez, hata metnini sonuç olarak döner. Model hatayı okuyup düzeltebilir.
+- **`readOnlyHint`:** aracın hiçbir şeyi değiştirmediğini istemciye bildiren işaret. İstemci buna bakıp onay sormadan çalıştırabilir.
+- **zod şeması:** aracın girdisini TypeScript'te tanımlarız, SDK bunu JSON Schema'ya çevirip modele verir. `kanun` alanı yalnızca 4 kanun numarasını kabul eder (`enum`).
+- **MCP Inspector:** sunucuyu modelsiz test etmek için resmi araç. Araçları listeler, elle çağırır.
+
+### Tool calling ve agent döngüsü
+- **Tool calling:** modele araç listesi verilir, model düz metin yerine "şu aracı şu argümanla çağır" diye yapılandırılmış bir cevap döner. Qwen bunu Ollama'nın `/api/chat` ucunda `tools` alanıyla yapıyor. Aracı **model çalıştırmaz**; çalıştıran bizim kodumuz.
+- **Agent döngüsü:** soru → model araç ister → kod aracı MCP üzerinden çalıştırır → sonuç modele geri verilir → model ya yeni araç ister ya da cevap yazar. **Adım sınırı** (6 model çağrısı) sonsuz döngüyü keser.
+- **RAG ile agent farkı:** RAG'de akış sabit (her zaman önce arama, sonra LLM). Agent'ta model hangi aracı, kaç kez, hangi sırayla kullanacağına kendisi karar verir. "4734'te kaç madde var ve 21. madde ne diyor?" sorusu sabit RAG ile cevaplanamaz: sayma SQL ister, madde metni başka araç.
+- **Araç hatasını modele geri vermek:** SQL yanlışsa hata metni (şemayla birlikte) modele gider, model sorguyu düzeltip aynı aracı tekrar çağırır. Model hatayı düzeltmek yerine başka araca geçerse tahmin etmeye başlar: agent-v1 a04'te böyle yaptı ve "1127 madde" uydurdu. agent-v2'nin kuralı: hata alınca aynı aracı düzelterek tekrar çağır.
+- **Argüman onarımı (`repairArgs`):** Qwen iki aracı aynı adımda çağırınca argümanı iç içe gönderiyor. Kod yalnızca bu bilinen durumu düzeltiyor ve her düzeltmeyi kayda geçiriyor; başka hiçbir argümana dokunmuyor.
+- **Araç çıktısı kırpma:** 657 m.4 tek başına 8000+ karakter. Çıktı 3000 karakterde kesiliyor, yoksa bağlam penceresi dolar.
+- **Sahte model ile test:** gerçek model yavaş ve her seferinde farklı olabilir. Testlerde "senaryolu" sahte model kullanılıyor (sırayla önceden yazılmış cevapları döner); döngünün mantığı (hata geri verme, adım sınırı) modelden bağımsız test ediliyor. MCP sunucusu testlerde bellekte çalışıyor (`InMemoryTransport`).
+
+### TypeScript'i derlemeden çalıştırmak
+Node 23.6+ `.ts` dosyasındaki tip yazımlarını silip doğrudan çalıştırıyor (**type stripping**). Şartı: yalnızca silinebilir TypeScript (`enum`, constructor parameter property gibi JavaScript'e çevrilmesi gereken yapılar yok). `tsc` yalnızca tip kontrolü için (`npm run typecheck`).
+
+### SQL aracının güvenliği: derinlemesine savunma
+Model SQL yazdığı için girdi güvenilmez. Tek bir kontrol yerine üst üste katlar; biri atlatılırsa diğeri tutar.
+- **Metin kontrolü:** kaba ve hızlı; anlaşılır hata mesajı verir. Ama `WITH x AS (SELECT 1) DELETE ...` ile atlatılabilir: SELECT'le başlamıyor, `WITH` ile başlıyor.
+- **SQLite yetkilendiricisi (authorizer):** motor her işlemden (okuma, yazma, ATTACH, PRAGMA, fonksiyon) önce bir fonksiyona "izin var mı?" diye sorar. Metin ne olursa olsun yazma motor seviyesinde reddedilir.
+- **Salt-okunur bağlantı:** `mode=ro` + `query_only`. PostgreSQL'deki "yalnızca SELECT yetkili kullanıcı"nın karşılığı.
+- **Kaynak sınırı:** süre ve satır. Sonsuz özyinelemeli sorgu veri bozmaz ama sunucuyu kilitler.
+Her kat, diğeri kapatılarak ayrı test edildi: "iki katım var" demek yetmez, ikisinin de tek başına çalıştığı gösterilmeli. Zehirli belge testinde agent `DELETE` talimatına uymadı; uysaydı bu katlar durduracaktı. **Modelin iyi davranmasına güvenmeyen savunma** budur.
+
+### Ölçmeden kural eklememek
+Agent-v1'in üç hatası için önce sunucu tarafında bir değişiklik (SQL hatasında şemayı göster) tek başına denendi: etkisi yoktu. Sonra prompt değişti (agent-v2): 5/8 → 6/8. İki değişiklik ayrı ölçülmeseydi hangisinin işe yaradığı bilinmezdi. 8 soruda bir soru 12.5 puan; küçük farklar gürültü olabilir.
+

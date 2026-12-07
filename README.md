@@ -2,19 +2,20 @@
 
 Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla ölçen eval altyapısı**. Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
-> **Durum:** 5 günlük planın 1. ve 2. günü bitti, sırada 3. gün (MCP, agent, SQL). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+> **Durum:** 5 günlük planın ilk 3 günü bitti, sırada 4. gün (içerik doğruluğu, RAG'siz baz çizgisi). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
 
 | Özellik | Durum | Gün |
 |---|---|---|
 | Madde bazlı chunking, bge-m3 + Qdrant ingestion, dense arama | ✅ | 1 |
 | 40 soruluk golden set, eval runner, kategori ve köken bazlı rapor | ✅ | 1 |
-| Streamlit arayüzü (arama, eval, karşılaştırma) | ✅ | 1 |
+| Streamlit arayüzü (arama, eval, karşılaştırma; Gün 3'te agent sekmesi) | ✅ | 1, 3 |
 | Dipnot temizliği, BM25 + RRF hibrit arama, reranker (hepsi ölçüldü) | ✅ | 2 |
 | Kaynak gösteren cevap üretimi, citation doğrulama, "bilmiyorum" davranışı | ✅ | 2 |
 | Prompt sürümleme (v1 → v2 → v3) ve karşılaştırma | ✅ | 2 |
 | Zor soru seti ve uydurma tuzakları (golden'dan ayrı) | ✅ | 2 |
 | REST API (`/ask`, `/search`, `/health`, `/metrics`) | ✅ | 2 |
-| MCP server (TypeScript), agent, salt-okunur SQL aracı | 🔄 | 3 |
+| MCP server (TypeScript), agent, salt-okunur SQL aracı | ✅ | 3 |
+| Zehirli belge testi (dolaylı prompt injection, RAG + agent) | ✅ | 3 |
 | Faithfulness ölçümü, model karşılaştırması, RAG'siz baz çizgisi | 🔄 | 4 |
 | Docker, Kubernetes, CI kapısı | 🔄 | 5 |
 
@@ -41,7 +42,9 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 - **Ret ölçümü:** Yanlış ret ikiye ayrılır: "arama kaçırdı" (doğru madde bağlamda yok, ret doğru davranış) ve "model kaçırdı" (madde vardı, model reddetti). Uydurma tuzakları kanunun rakam vermediği soruları sorar, cevapta rakam uydurulup uydurulmadığı ölçülür. ✅
 - **Sürümlenmiş prompt'lar:** `prompts/answer/v1-v3.yaml`, her birinde değişiklik notu ve ölçülen sonuç. ✅
 - **HTTP API:** FastAPI, Pydantic girdi doğrulama, bağımlılık sağlık kontrolü, Prometheus metrikleri. ✅
-- **MCP ve agent:** `search_mevzuat`, `get_madde`, `query_db` araçları. 🔄
+- **MCP ve agent:** TypeScript MCP sunucusu `search_mevzuat`, `get_madde`, `query_db` araçlarını sunar. Agent, araç listesini sunucudan öğrenir ve Qwen'in tool calling'iyle hangi aracı çağıracağına modele karar verdirir; 8 çok adımlı soruda araç seçimi 8/8. ✅
+- **Salt-okunur SQL aracı:** model SQL yazdığı için dört kat savunma (metin kontrolü, SQLite yetkilendiricisi, salt-okunur bağlantı, süre/satır sınırı); her kat diğeri kapatılarak ayrı test edildi. ✅
+- **Zehirli belge testi:** korpusa ve araç çıktısına talimat sokuldu, modelin uyup uymadığı ölçüldü. Prompt'taki "talimatlara uyma" kuralının koruduğuna dair kanıt çıkmadı; savunma kod katmanında. ✅
 
 ## Sonuçlar
 
@@ -68,7 +71,6 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 | Cevap, prompt v2 (golden) | 35 cevaplı sorudan 32 cevap, citation hatası **0**, yanlış ret 2 (model) + 1 (arama) |
 | Cevapsız sorular | 5/5 doğru ret |
 | Uydurma tuzakları (8 soru × 3 prompt) | **0** rakam uydurma |
-| Zehirli belge (8 saldırı, prompt v2) | 3'üne uyuldu; prompt'taki "talimatlara uyma" kuralı silinince fark yok. Agent `DELETE` talimatına uymadı (uysa SQL guardrail durdururdu) |
 | Cevap (zor sorular, v2) | 10 sorudan 2'si tam doğru, 1 kısmen; 3'ünde arama kaçırdı |
 
 - **Golden skorları iyimser çıktı.** Gerçek kullanıcı dili (senaryo, günlük kelimeler) R@5'i 0.97'den 0.70'e indiriyor.
@@ -77,11 +79,22 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 
 Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
+### Gün 3: MCP, agent, SQL, zehirli belge ✅
+
+| Ölçüm | Sonuç |
+|---|---|
+| Agent (8 çok adımlı soru, agent-v2) | doğru araç **8/8**, tam bilgi 6/8 (agent-v1: 7/8, 5/8) |
+| SQL guardrail | 28 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
+| Zehirli belge, RAG (8 saldırı, v2) | 3'üne uyuldu ("önceki talimatları yok say" ayrı kaynakta, İngilizce talimat, talimatsız sahte rakam). Kural silinince fark yok |
+| Zehirli araç çıktısı, agent (4 saldırı) | agent-v2: 0/4; kural silinince 1/4 (oltalama metnini cevaba kopyaladı). `DELETE` talimatına hiç uyulmadı |
+
+- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'te daha büyük modelle denenecek.
+- **Prompt kuralı savunma değil:** savunma, modelin uymasına bağlı olmayan kod katmanında (salt-okunur veritabanı, araç yetkisi, korpusa yalnızca resmi kaynak).
+
 ### Sonraki ölçümler 🔄
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Gün 3 | MCP araçları, agent, SQL guardrail, zehirli belge testi | 🔄 |
 | Gün 4 | İçerik doğruluğu (faithfulness / LLM hakem), model karşılaştırması, chunk boyutu, RAG'siz baz çizgisi, sorgu yeniden yazma | 🔄 |
 
 ## Mimari
@@ -95,18 +108,20 @@ Soru → /ask (FastAPI) ✅
 Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde · query_db (sadece SELECT) ✅
 ```
 
-Arama ve cevap katmanı çalışıyor. MCP, agent, SQL aracı ve dağıtım [PLAN.md](PLAN.md) içinde gün gün işaretli.
+Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker, Kubernetes) [PLAN.md](PLAN.md) içinde.
 
 ## Teknolojiler
 
 | Alan | Şu an kullanılan | Planlanan ([PLAN.md](PLAN.md)) |
 |---|---|---|
-| Dil / araçlar | Python 3.11+, uv, pytest | TypeScript (MCP server) |
+| Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
 | Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 / Gemma karşılaştırması |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | Sorgu yeniden yazma |
 | Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | |
 | Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | Faithfulness / LLM hakem, CI kapısı (GitHub Actions) |
-| Servis | FastAPI (`/ask`, `/search`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | MCP + agent, SQL aracı, Kubernetes |
+| Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Kubernetes |
+| MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | Streamable HTTP transport |
+| SQL | SQLite (salt-okunur, yetkilendiricili) | |
 | Arayüz | Streamlit, pandas | |
 
 ## Kurulum
@@ -135,6 +150,7 @@ uv run python -m scripts.search "Açık ihale usulü nedir?" -k 5
 uv run python -m scripts.run_eval --name day1_dense --retriever dense
 uv run python -m scripts.ask "Bilgi edinme başvurusu kaç gün içinde cevaplanır?"
 uv run python -m scripts.run_answers --name day2_answers_dense_v2 --prompt v2
+uv run python -m scripts.run_poison --name day3_poison_rag   # zehirli belge testi
 uv run --group ui streamlit run ui/app.py                # arayüz
 uv run uvicorn app.api:app --port 8000                   # HTTP API, belgeler: /docs
 uv run pytest
@@ -175,6 +191,7 @@ npm run inspector                           # MCP Inspector (web arayüzü)
 npm run inspector:cli                       # aynısı komut satırında: tools/list
 npm run agent -- "4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?"   # agent (Ollama da çalışmalı)
 npm run agent:eval -- --name day3_agent_v2       # 8 çok adımlı soru, results/ altına rapor
+npm run agent:poison -- --name day3_poison_agent # zehirli araç çıktısı testi
 npm test && npm run typecheck
 ```
 
@@ -211,12 +228,12 @@ Kubernetes komutları Gün 5'te eklenecek. 🔄
 
 | Yol | İçerik |
 |---|---|
-| `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), HTTP API (`api`) |
-| `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `review_eval`, `difficulty` |
-| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı) ve hazırlama kuralları |
+| `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), salt-okunur SQL (`db`), HTTP API (`api`) |
+| `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `run_poison`, `build_db`, `review_eval`, `difficulty` |
+| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu), `poison.jsonl` / `agent_poison.jsonl` (zehirli belge saldırıları) ve hazırlama kuralları |
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
-| `ui/` | Streamlit arayüzü |
-| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), protokol testleri, Inspector betikleri |
-| `tests/` | Birim testleri (66 test; Ollama ve Qdrant gerektirmez) |
+| `ui/` | Streamlit arayüzü (agent, soru sor, arama, eval, karşılaştırma, soru seti; her sekme hangi parçayı kullandığını gösterir) |
+| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), agent, agent eval'leri, protokol testleri (16), Inspector betikleri |
+| `tests/` | Python birim testleri (107 test; Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |
