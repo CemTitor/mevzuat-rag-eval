@@ -94,43 +94,39 @@ def _uses(tab: str, note: str = "") -> None:
     st.markdown("Kullanılan: " + " ".join(badges) + (f"  \n:small[{note}]" if note else ""))
 
 
+# ---------- soru seti yardımcıları (Soru sor + Arama) ----------
+
+HARD = ROOT / "eval" / "hard.jsonl"
+
+
+def _eval_questions() -> list[dict]:
+    """Golden + zor set: hazır senaryo listesi ve beklenen madde bilgisi için."""
+    return read_jsonl(GOLDEN) + read_jsonl(HARD)
+
+
+def _pick_question(key: str) -> str:
+    qs = _eval_questions()
+    options = ["(kendi sorunu yaz)"] + [f"{g['id']} · {g['category']} · {g['question']}" for g in qs]
+    pick = st.selectbox("Hazır senaryo (soru setinden)", options, key=key)
+    return "" if pick == options[0] else pick.split(" · ", 2)[2]
+
+
+def _expected(question: str) -> tuple[dict | None, set[tuple[str, str]]]:
+    """Soru setteyse: kaydı ve beklenen (kaynak, madde) kümesi. Bilgi kutusunu da çizer."""
+    g = next((x for x in _eval_questions() if x["question"] == question.strip()), None)
+    if g is None:
+        return None, set()
+    exp = ", ".join(short(e["source"], e["madde"]) for e in g["expected"]) or "yok (cevapsız soru: ret beklenir)"
+    st.info(f"Soru setinde **{g['id']}** ({g['category']}) · beklenen: {exp}")
+    return g, {(e["source"], e["madde"]) for e in g["expected"]}
+
+
 # ---------- sekme 0: soru sor (cevap üretimi) ----------
 
-def tab_ask() -> None:
-    st.subheader("Soru sor")
-    _uses("Soru sor", "Sabit akış: her soruda önce arama, sonra LLM. Model araç seçmez.")
-    st.caption("Arama → ilk 5 madde → Qwen → [n] kaynaklı cevap (`app/answer.py`). Üretim soru başına ~8-20 sn.")
-    golden = read_jsonl(GOLDEN)
-    examples = ["(kendi sorunu yaz)"] + [f"{g['id']} · {g['category']} · {g['question']}" for g in golden]
-    pick = st.selectbox("Hazır senaryo (soru setinden)", examples)
-    default = "" if pick == examples[0] else pick.split(" · ", 2)[2]
-    with st.form("ask"):
-        q = st.text_area("Soru", value=default, height=80,
-                         placeholder="Bilgi edinme başvurusu kaç iş günü içinde cevaplanır?")
-        c1, c2 = st.columns(2)
-        method = c1.selectbox("Arama yöntemi", _retrievers())
-        prompts = sorted(p.stem for p in (ROOT / "prompts" / "answer").glob("*.yaml"))
-        from app.config import settings
-        version = c2.selectbox("Prompt", prompts, index=prompts.index(settings.prompt_version)
-                               if settings.prompt_version in prompts else 0)
-        go = st.form_submit_button("Sor", type="primary")
-    if go and q.strip():
-        try:
-            from app.answer import ask
-            with st.spinner("Aranıyor ve cevap üretiliyor..."):
-                st.session_state["last_answer"] = ask(q.strip(), method, version)
-        except Exception as e:
-            st.error(f"Cevap üretilemedi: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`, `ollama serve`)")
-            return
-    r = st.session_state.get("last_answer")
-    if r is None:
-        return
+COMPARE = ("dense", "hybrid")  # karşılaştırma modunda yan yana çalışan iki yöntem
 
-    g = next((x for x in golden if x["question"] == r.question), None)
-    if g is not None:
-        exp = ", ".join(short(e["source"], e["madde"]) for e in g["expected"]) or "yok (cevapsız soru: ret beklenir)"
-        st.info(f"Soru setinde **{g['id']}** ({g['category']}) · beklenen: {exp}")
 
+def _show_answer(r, exp_keys: set[tuple[str, str]]) -> None:
     (st.warning if r.refused else st.success)("Model cevap vermeyi reddetti." if r.refused else "Cevap")
     st.markdown(r.answer)
     issues = r.issues()
@@ -140,13 +136,55 @@ def tab_ask() -> None:
         st.caption("Doğrulama: temiz (`app/citations.py`)")
     st.caption(f"`{r.retriever}` · prompt `{r.prompt_version}` · `{r.model}` · "
                f"arama {r.seconds['retrieve']} sn · üretim {r.seconds['generate']} sn")
-
+    if exp_keys:
+        found = sum((s.source, s.madde) in exp_keys for s in r.sources)
+        st.caption(f"Beklenen maddelerden {found} / {len(exp_keys)} bağlamda")
     st.markdown("**Modele verilen bağlam** (✅ = cevapta atıf yapıldı)")
-    exp_keys = {(e["source"], e["madde"]) for e in g["expected"]} if g else set()
     for s in r.sources:
         tags = ("✅ " if s.n in r.cited else "▫️ ") + (" · 🎯 beklenen" if (s.source, s.madde) in exp_keys else "")
         with st.expander(f"[{s.n}] {short(s.source, s.madde)}  {tags}"):
             st.text(s.text)
+
+
+def tab_ask() -> None:
+    st.subheader("Soru sor")
+    _uses("Soru sor", "Sabit akış: her soruda önce arama, sonra LLM. Model araç seçmez.")
+    st.caption("Arama → ilk 5 madde → Qwen → [n] kaynaklı cevap (`app/answer.py`). Üretim soru başına ~8-20 sn.")
+    default = _pick_question("ask_pick")
+    compare = st.toggle("Dense ve hibrit yan yana", key="ask_compare",
+                        help="Aynı soru iki arama yöntemiyle cevaplanır; süre iki katına çıkar.")
+    with st.form("ask"):
+        q = st.text_area("Soru", value=default, height=80,
+                         placeholder="Bilgi edinme başvurusu kaç iş günü içinde cevaplanır?")
+        c1, c2 = st.columns(2)
+        method = c1.selectbox("Arama yöntemi", _retrievers(), disabled=compare,
+                              help="Karşılaştırma açıkken: " + " ve ".join(COMPARE))
+        prompts = sorted(p.stem for p in (ROOT / "prompts" / "answer").glob("*.yaml"))
+        from app.config import settings
+        version = c2.selectbox("Prompt", prompts, index=prompts.index(settings.prompt_version)
+                               if settings.prompt_version in prompts else 0)
+        go = st.form_submit_button("Sor", type="primary")
+    if go and q.strip():
+        try:
+            from app.answer import ask
+            methods = COMPARE if compare else (method,)
+            with st.spinner("Aranıyor ve cevap üretiliyor..."):
+                st.session_state["last_answers"] = [ask(q.strip(), m, version) for m in methods]
+        except Exception as e:
+            st.error(f"Cevap üretilemedi: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`, `ollama serve`)")
+            return
+    answers = st.session_state.get("last_answers")
+    if not answers:
+        return
+
+    _, exp_keys = _expected(answers[0].question)
+    if len(answers) == 1:
+        _show_answer(answers[0], exp_keys)
+        return
+    for col, r in zip(st.columns(len(answers)), answers):
+        with col:
+            st.markdown(f"#### `{r.retriever}`")
+            _show_answer(r, exp_keys)
 
 
 # ---------- sekme: agent (MCP + araç kullanımı) ----------
@@ -246,8 +284,9 @@ def tab_agent() -> None:
 def tab_search() -> None:
     st.subheader("Arama")
     _uses("Arama", "LLM yok: yalnızca bulunan maddeler.")
+    default = _pick_question("search_pick")
     c1, c2, c3 = st.columns([5, 2, 1])
-    q = c1.text_input("Soru", placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
+    q = c1.text_input("Soru", value=default, placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
     method = c2.selectbox("Yöntem", _retrievers(), help="dense: varsayılan · *_rerank: torch gerekir, "
                           "ilk açılışta model yüklenir (~10 sn), sonra soru başına ~2 sn")
     k = c3.number_input("k", 1, 20, 5)
@@ -268,8 +307,16 @@ def tab_search() -> None:
         st.error(f"Arama başarısız: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`) "
                  "Reranker için arayüzü `--group rerank` ile başlat.")
         return
+
+    _, exp_keys = _expected(q)
+    if exp_keys:
+        ranks = {key: next((i for i, (p, _) in enumerate(hits, 1) if (p["source"], p["madde"]) == key), None)
+                 for key in exp_keys}
+        st.caption("Beklenen maddelerin sırası: " + " · ".join(
+            f"{short(*key)} → {r if r else f'ilk {int(k)} içinde yok'}" for key, r in sorted(ranks.items())))
     for i, (p, score) in enumerate(hits, 1):
-        label = f"{i}. {short(p['source'], p['madde'])}" + (f"  ·  skor {score:.3f}" if score is not None else "")
+        tag = "  ·  🎯 beklenen" if (p["source"], p["madde"]) in exp_keys else ""
+        label = f"{i}. {short(p['source'], p['madde'])}" + (f"  ·  skor {score:.3f}" if score is not None else "") + tag
         with st.expander(label, expanded=i <= 2):
             st.caption(f"{p['source']} · parça {p.get('part', 0)}")
             st.text(p["text"])
