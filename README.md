@@ -2,7 +2,7 @@
 
 Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla ölçen eval altyapısı**. Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
-> **Durum:** 5 günlük planın ilk 3 günü bitti, sırada 4. gün (içerik doğruluğu, RAG'siz baz çizgisi). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+> **Durum:** 5 günlük planın ilk 3 günü bitti, sırada 4. gün (cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
 
 | Özellik | Durum | Gün |
 |---|---|---|
@@ -15,8 +15,8 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 | Zor soru seti ve uydurma tuzakları (golden'dan ayrı) | ✅ | 2 |
 | REST API (`/ask`, `/search`, `/health`, `/metrics`) | ✅ | 2 |
 | MCP server (TypeScript), agent, salt-okunur SQL aracı | ✅ | 3 |
-| Faithfulness ölçümü, model karşılaştırması, RAG'siz baz çizgisi | 🔄 | 4 |
-| Docker, Kubernetes, CI kapısı | 🔄 | 5 |
+| Cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı, güven puanı | 🔄 | 4 |
+| Docker Compose + seed script, `/documents` + `/ingest` | 🔄 | 5 |
 
 ## Kapsanan mevzuat
 
@@ -36,7 +36,7 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 - **Elle gözden geçirilmiş eval seti:** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
 - **Kategori bazlı rapor:** Tek toplam sayıya değil, Recall@k ve MRR'ın kategori kırılımına bakılır. Her çalıştırma `results/` altına rapor, metrik ve soru bazlı sıra dosyası yazar. ✅
 - **Streamlit arayüzü:** Arama, eval sonuçları, günler arası karşılaştırma ve soru seti tek ekranda. ✅
-- **Arama yöntemleri yan yana ölçüldü:** BM25, Türkçe kök kesmeli BM25 (F5), BM25 + dense RRF hibrit ve `bge-reranker-v2-m3` (top 20 → top 5). Hibrit bu veride dense'ten kötü çıktı; ölçülmeden "hibrit daha iyidir" denmedi. Varsayılan dense. ✅
+- **Arama yöntemleri yan yana ölçüldü:** BM25, BM25 + dense RRF hibrit ve `bge-reranker-v2-m3` (top 20 → top 5). Hibrit bu veride dense'ten kötü çıktı; ölçülmeden "hibrit daha iyidir" denmedi. Varsayılan dense. ✅
 - **Kaynaklı cevap ve citation doğrulama:** `qwen2.5:7b-instruct` sadece bağlamdaki maddelere dayanarak cevap verir, her iddiaya `[K1]` gibi kaynak etiketi koyar. Etiketler kodla kontrol edilir: bağlamda olmayan kaynak, atıfsız cevap, anılıp atıf yapılmayan madde ve çelişkili cevap (hem bilgi verip hem "bulunamadı" demek) kullanıcıya hata ya da uyarı olarak gösterilir. ✅
 - **Ret ölçümü:** Yanlış ret ikiye ayrılır: "arama kaçırdı" (doğru madde bağlamda yok, ret doğru davranış) ve "model kaçırdı" (madde vardı, model reddetti). Uydurma tuzakları kanunun rakam vermediği soruları sorar, cevapta rakam uydurulup uydurulmadığı ölçülür. ✅
 - **Sürümlenmiş prompt'lar:** `prompts/answer/v1-v3.yaml`, her birinde değişiklik notu ve ölçülen sonuç. ✅
@@ -64,8 +64,8 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 
 | Ölçüm | Sonuç |
 |---|---|
-| Arama (golden, R@5) | dense **0.97**, BM25 0.64, BM25-F5 0.71, hibrit (RRF) 0.84, dense + reranker 1.00 (ama R@1 0.84 → 0.77) |
-| Arama (**zor sorular**, R@5) | dense **0.70**, dense + reranker 0.80, hibrit 0.60, BM25 0.20 |
+| Arama (golden, R@5) | dense **0.97**, BM25 0.64, hibrit (RRF) 0.81, dense + reranker 1.00 (ama R@1 0.84 → 0.77) |
+| Arama (**zor sorular**, R@5) | dense **0.70**, dense + reranker 0.80, hibrit 0.55, BM25 0.20 |
 | Cevap, prompt v2 (golden) | 35 cevaplı sorudan 32 cevap, citation hatası **0**, yanlış ret 2 (model) + 1 (arama) |
 | Cevapsız sorular | 5/5 doğru ret |
 | Uydurma tuzakları (8 soru × 3 prompt) | **0** rakam uydurma |
@@ -90,20 +90,20 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Gün 4 | İçerik doğruluğu (faithfulness / LLM hakem), model karşılaştırması, chunk boyutu, RAG'siz baz çizgisi, sorgu yeniden yazma | 🔄 |
+| Gün 4 | Cevap kalitesi, parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
 
 ## Mimari
 
 ```
 Soru → /ask (FastAPI) ✅
         └─ Arama ✅  varsayılan: dense (bge-m3 + Qdrant) → ilk 5 madde
-                     seçenek:   bm25 · bm25_f5 · hybrid (RRF) · dense_rerank · hybrid_rerank
+                     seçenek:   bm25 · hybrid (RRF) · dense_rerank · hybrid_rerank
              → LLM (qwen2.5:7b, prompt v2) ✅ → Cevap + [K1]..[K5] kaynak etiketleri
              → Doğrulama (kodla) ✅: citation hatası / uyarı, ret, çelişkili cevap
 Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde · query_db (sadece SELECT) ✅
 ```
 
-Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker, Kubernetes) [PLAN.md](PLAN.md) içinde.
+Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compose) [PLAN.md](PLAN.md) içinde.
 
 ## Teknolojiler
 
@@ -111,10 +111,10 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker, Kube
 |---|---|---|
 | Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
 | Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 / Gemma karşılaştırması |
-| Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | Sorgu yeniden yazma |
+| Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
 | Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | |
-| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | Faithfulness / LLM hakem, CI kapısı (GitHub Actions) |
-| Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Kubernetes |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | Cevap kalitesi ölçümü, CI kapısı (GitHub Actions) |
+| Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Compose: API + Qdrant + arayüz, `/documents`, `/ingest` |
 | MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | Streamable HTTP transport |
 | SQL | SQLite (salt-okunur, yetkilendiricili) | |
 | Arayüz | Streamlit, pandas | |
@@ -164,7 +164,7 @@ curl localhost:8000/metrics
 | Uç nokta | Ne yapar |
 |---|---|
 | `GET /health` | Ollama ve Qdrant'a erişimi tek tek kontrol eder; biri bozuksa 503 |
-| `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, bm25_f5, hybrid, *_rerank) |
+| `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, hybrid, *_rerank) |
 | `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`) |
 | `GET /madde` | Bir maddenin tam metni (`kanun=4734&madde=21`, `madde=geçici 1` gibi); yoksa 404 |
 | `POST /sql` | Salt-okunur SQL (`kanunlar`, `maddeler`); yalnızca tek SELECT, reddedilen sorgu 400 |
@@ -214,8 +214,6 @@ Claude Desktop gibi bir istemciye eklemek için:
 | 4. Kaynak sınırı | 2 sn süre, 200 satır | Sonsuz özyinelemeli CTE |
 
 28 test (`tests/test_db.py`); her saldırıdan sonra tablonun bozulmadığı da kontrol ediliyor. 2. ve 3. katın **ayrı ayrı** yeterli olduğu, diğeri kapatılarak test ediliyor. Reddedilen sorgu sayısı `/metrics`'te (`sql_rejected_total`).
-
-Kubernetes komutları Gün 5'te eklenecek. 🔄
 
 ## Proje yapısı
 

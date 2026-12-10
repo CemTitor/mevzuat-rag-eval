@@ -33,7 +33,7 @@ DEPTH = 20  # her sorguda kaç parça çekilir
 # ---------- retriever'lar: her gün yenisi eklenir, eskiler silinmez ----------
 
 from app.config import settings  # noqa: E402
-from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, bm25_f5, hybrid)
+from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, hybrid, ...)
 
 
 # ---------- metrikler (saf fonksiyonlar, test edilir) ----------

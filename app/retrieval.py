@@ -2,11 +2,7 @@
 
 - dense  : bge-m3 vektörü ile Qdrant'ta cosine benzerliği (anlam)
 - bm25   : anahtar kelime (rank-bm25, Okapi). Kelimeler olduğu gibi.
-- bm25_f5: BM25 + kelimeleri ilk 5 harfe kesme (F5 stemming). Türkçe sondan eklemeli:
-           "kurulun", "kurulu", "kurulca" -> "kurul"; "başvurusu", "başvurunun" -> "başvu".
-           Türkçe bilgi erişiminde bilinen ucuz bir kök bulma yaklaşımı. Sınırı: kısa
-           köklerde işe yaramaz ("üyeden" -> "üyede", "üyesi" -> "üyesi" ayrı kalır).
-- hybrid : dense + bm25_f5 listelerini RRF ile birleştirir.
+- hybrid : dense + bm25 listelerini RRF ile birleştirir.
 - dense_rerank / hybrid_rerank: ilk RERANK_DEPTH adayı cross-encoder ile yeniden sıralar
            (app/rerank.py, torch gerekir: uv run --group rerank ...).
 """
@@ -36,10 +32,6 @@ def _doc_text(c: dict) -> str:
     return f"{c['source']} {c['madde']}\n{c['text']}"
 
 
-def f5(tokens: list[str]) -> list[str]:
-    return [t[:5] for t in tokens]
-
-
 # ---------- dense ----------
 
 def dense(question: str, n: int, collection: str | None = None) -> list[dict]:
@@ -54,27 +46,17 @@ def dense(question: str, n: int, collection: str | None = None) -> list[dict]:
 
 # ---------- BM25 ----------
 
-@lru_cache(maxsize=8)
-def _bm25_index(collection: str, stem: bool) -> tuple[BM25Okapi, list[dict]]:
+@lru_cache(maxsize=4)
+def _bm25_index(collection: str) -> tuple[BM25Okapi, list[dict]]:
     chunks = load_chunks(collection)
-    docs = [tokenize(_doc_text(c)) for c in chunks]
-    return BM25Okapi([f5(d) if stem else d for d in docs]), chunks
-
-
-def _bm25(question: str, n: int, collection: str | None, stem: bool) -> list[dict]:
-    index, chunks = _bm25_index(collection or settings.collection, stem)
-    q = tokenize(question)
-    scores = index.get_scores(f5(q) if stem else q)
-    order = sorted(range(len(chunks)), key=lambda i: -scores[i])[:n]
-    return [chunks[i] for i in order if scores[i] > 0]
+    return BM25Okapi([tokenize(_doc_text(c)) for c in chunks]), chunks
 
 
 def bm25(question: str, n: int, collection: str | None = None) -> list[dict]:
-    return _bm25(question, n, collection, stem=False)
-
-
-def bm25_f5(question: str, n: int, collection: str | None = None) -> list[dict]:
-    return _bm25(question, n, collection, stem=True)
+    index, chunks = _bm25_index(collection or settings.collection)
+    scores = index.get_scores(tokenize(question))
+    order = sorted(range(len(chunks)), key=lambda i: -scores[i])[:n]
+    return [chunks[i] for i in order if scores[i] > 0]
 
 
 # ---------- RRF ----------
@@ -92,7 +74,7 @@ def rrf(ranked_lists: list[list[dict]], k: int = RRF_K) -> list[dict]:
 
 
 def hybrid(question: str, n: int, collection: str | None = None) -> list[dict]:
-    return rrf([dense(question, FUSE_DEPTH, collection), bm25_f5(question, FUSE_DEPTH, collection)])[:n]
+    return rrf([dense(question, FUSE_DEPTH, collection), bm25(question, FUSE_DEPTH, collection)])[:n]
 
 
 # ---------- reranker ----------
@@ -135,5 +117,5 @@ def get_article(kanun: str, madde: str, collection: str | None = None) -> list[d
             for (src, m, occ), parts in groups.items()]
 
 
-RETRIEVERS = {"dense": dense, "bm25": bm25, "bm25_f5": bm25_f5, "hybrid": hybrid,
+RETRIEVERS = {"dense": dense, "bm25": bm25, "hybrid": hybrid,
               "dense_rerank": dense_rerank, "hybrid_rerank": hybrid_rerank}

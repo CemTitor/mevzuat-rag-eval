@@ -29,7 +29,7 @@ from app.config import settings
 from app.db import QueryRejected, run_query
 from app.retrieval import RETRIEVERS, get_article
 
-Retriever = Literal["dense", "bm25", "bm25_f5", "hybrid", "dense_rerank", "hybrid_rerank"]
+Retriever = Literal["dense", "bm25", "hybrid", "dense_rerank", "hybrid_rerank"]
 assert set(Retriever.__args__) == set(RETRIEVERS), "Retriever listesi RETRIEVERS ile aynı olmalı"
 
 MAX_QUESTION = 1000

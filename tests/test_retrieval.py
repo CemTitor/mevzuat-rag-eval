@@ -1,12 +1,8 @@
-from app.retrieval import f5, rrf
+from app.retrieval import rrf
 
 
 def d(i):
     return {"id": i, "source": "x", "madde": i}
-
-
-def test_f5_truncates_tokens():
-    assert f5(["kurulun", "kurulca", "üye"]) == ["kurul", "kurul", "üye"]
 
 
 def test_rrf_rewards_items_high_in_both_lists():

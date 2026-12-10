@@ -18,11 +18,11 @@ def test_ranking_hard_when_all_find_but_rarely_first():
 
 
 def test_needs_meaning_when_only_dense_family_reliable():
-    assert classify([r("dense", 1, 1), r("dense_rerank", 1, 1), r("bm25", 0, None), r("bm25_f5", 0, 9)]) == "anlam gerekir"
+    assert classify([r("dense", 1, 1), r("dense_rerank", 1, 1), r("bm25", 0, None)]) == "anlam gerekir"
 
 
 def test_needs_keywords_when_only_bm25_reliable():
-    assert classify([r("dense", 0, 8), r("bm25", 1, 1), r("bm25_f5", 1, 2), r("hybrid", 1, 3)]) == "kelime gerekir"
+    assert classify([r("dense", 0, 8), r("bm25", 1, 1), r("hybrid", 1, 3)]) == "kelime gerekir"
 
 
 def test_hard_when_most_miss():

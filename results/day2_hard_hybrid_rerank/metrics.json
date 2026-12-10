@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "day2_hard_hybrid_rerank",
-    "date": "2026-12-01",
+    "date": "2026-12-10",
     "retriever": "hybrid_rerank",
     "collection": "mevzuat_clean",
     "questions": "eval/hard.jsonl",
@@ -11,24 +11,24 @@
       "manual_verified": 10
     },
     "n_unanswerable": 0,
-    "seconds": 29.1
+    "seconds": 24.7
   },
   "summary": {
     "zor": {
       "n": 10,
       "mrr": 0.558,
       "recall@1": 0.35,
-      "recall@3": 0.65,
-      "recall@5": 0.75,
-      "recall@10": 0.75
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
     },
     "TOPLAM": {
       "n": 10,
       "mrr": 0.558,
       "recall@1": 0.35,
-      "recall@3": 0.65,
-      "recall@5": 0.75,
-      "recall@10": 0.75
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
     }
   },
   "by_origin": {
@@ -36,17 +36,17 @@
       "n": 10,
       "mrr": 0.558,
       "recall@1": 0.35,
-      "recall@3": 0.65,
-      "recall@5": 0.75,
-      "recall@10": 0.75
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
     },
     "TOPLAM": {
       "n": 10,
       "mrr": 0.558,
       "recall@1": 0.35,
-      "recall@3": 0.65,
-      "recall@5": 0.75,
-      "recall@10": 0.75
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
     }
   }
 }

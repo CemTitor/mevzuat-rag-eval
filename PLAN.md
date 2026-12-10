@@ -10,8 +10,8 @@
 | 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
 | 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2, zor set, uydurma tuzakları | Prompt sürümleme, halüsinasyon, RAG retrieval eval | ✅ |
 | 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail | MCP araç/agent mimarisi, TS/JS, SQL | ✅ |
-| 4 | Ölçüm | İçerik doğruluğu (LLM hakem), RAG'siz baz çizgisi, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | 🔄 |
-| 5 | Dağıtım + hazırlık | Docker, minimal Kubernetes, README | Linux/container/K8s, REST | ⬜ |
+| 4 | Ölçüm | Cevap doğruluğu, faithfulness ve atıf doğruluğu (LLM hakem), parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | 🔄 |
+| 5 | Dağıtım + hazırlık | Docker Compose + seed script, `/documents` + `/ingest`, README | Linux/container, REST | ⬜ |
 
 ## Akış (hedef mimari)
 
@@ -48,7 +48,7 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 |---|---|---|
 | 2.0 ✅ | Golden sete birkaç **zor soru** ekle (dense'in zorlanacağı, kelime örtüşmesi düşük) | Skorlar iyimser mi, ölçüldü. **Evet, iyimser:** ayrı 10 soruluk zor sette (`eval/hard.jsonl`) dense R@5 0.97 → 0.70, R@1 0.84 → 0.45; reranker zor sette yardım etti (R@5 0.80). Cevapta 10 sorudan 2'si tam doğru; h02 yanlış ama citation kontrolü temiz (içerik doğruluğu Gün 4.4) |
 | 2.1 ✅ | Dipnot temizliği (chunker) | 657 M102 ve 4734 M19 parçaları temiz, Recall değişimi ölçüldü. **Sonuç:** R@1 0.81 → 0.84 |
-| 2.2 ✅ | BM25 + dense + **RRF** hibrit arama | k07 ve k02'nin sırası öncesi/sonrası tabloda. **Sonuç:** hibrit dense'ten kötü (R@5 0.84 / 0.97), varsayılan dense kaldı |
+| 2.2 ✅ | BM25 + dense + **RRF** hibrit arama | k07 ve k02'nin sırası öncesi/sonrası tabloda. **Sonuç:** hibrit dense'ten kötü (R@5 0.81 / 0.97), varsayılan dense kaldı |
 | 2.3 ✅ | **bge-reranker-v2-m3** (top 20 → top 5) | Reranker'lı/reranker'sız Recall@5 ve MRR. **Sonuç:** R@5 0.97 → 1.00 (k07 çözüldü) ama R@1 0.84 → 0.77, soru başına +2 sn. Varsayılan dense kaldı, cevap doğruluğuyla tekrar karşılaştırılacak |
 | 2.4 ✅ | Cevap üretimi (Qwen + `prompts/answer/v1.yaml`) | Soru → kaynaklı cevap. `scripts/ask.py`, bağlam madde bazında [1]-[5]. **İlk deneme (5 soru):** t09, p01 doğru; n03, n04 doğru ret; c01'de model [11], [13] yazdı: bağlam numarası yerine **madde numarası** (2.5 ve v2 için örnek). Üretim ~8-20 sn |
 | 2.5 ✅ | **Citation doğrulama** + cevap eval'i | Uydurma `[7]` yakalanıyor, testi var. `app/citations.py`, `scripts/run_answers.py` → `results/day2_answers_dense_v1/`: bağlam dışı numara ve atıfsız cevap = hata; atıfsız madde anma ve bağlamda olmayan madde = uyarı. **40 soru (dense, v1):** 32 cevabın 2'sinde kesin hata (c01 `[11]`, t12 `[11a]`: madde numarası bağlam numarası sanılmış), 32/32 cevap beklenen maddeye atıf yapıyor. temperature 0 + seed tam determinizm vermedi (önbellek durumuna göre çıktı değişiyor) |
@@ -61,10 +61,10 @@ Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · que
 
 Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölçüt: işin projenin bir başlığını (MCP/agent, SQL, güvenlik, değerlendirme, container) **ölçülmüş** olarak gösterip göstermediği ve süresi.
 
-- **Kesin yapılacak:** 3.1, 3.3, 3.4, 3.5, 4.4, 4.8, 5.1, 5.5
-- **Kısaltıldı:** 3.2 (önce stdio, HTTP vakit kalırsa), 4.5 (3 yerine 2 model), 5.2 (minimal), 5.3 ve 5.4 (uygulanmaz, manifest taslağı + anlatım)
+- **Kesin yapılacak:** 3.1, 3.3, 3.4, 3.5, 4.4, 4.6, 4.7, 4.9, 5.1, 5.5, 5.7
+- **Kısaltıldı:** 3.2 (önce stdio, HTTP vakit kalırsa), 4.5 (3 yerine 2 model)
 - **Bilinçli olarak yapılmıyor** (gerekçesiyle, aşağıda ⛔)
-- **Süre daralırsa çıkarma sırası:** önce 4.5, sonra 5.2 (yalnız Docker kalır), en son 3.2. 4.4 ve 3.4'e dokunulmaz.
+- **Süre daralırsa çıkarma sırası:** önce 4.5, en son 3.2. 4.4 ve 3.4'e dokunulmaz.
 
 ## Gün 3: MCP, agent, SQL ✅
 
@@ -84,24 +84,21 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 | 4.1 | ✅ **17 ek soru** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru (Gün 1'de yapıldı) |
 | 4.2 | ✅ Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor (Gün 1'de yapıldı; Gün 2-4'te yeni retriever'larla çalıştırılacak) |
 | 4.3 | ✅ Köken bazlı rapor (`llm_draft_reviewed` / `claude_assisted_reviewed`) | Sızıntı payı sayıyla görünüyor (Gün 1'de yapıldı) |
-| 4.4 | Faithfulness (cevap sadakati) ölçümü: LLM hakem, `answer_hint` ile karşılaştırma | Golden + zor set için içerik doğruluğu. **Öncelik 1:** Gün 2'de h02 yanlış olduğu halde tüm kod kontrollerinden temiz geçti |
+| 4.4 | **Cevap kalitesi, LLM hakem** (kendi puanlayıcılar): (1) **cevap doğruluğu**: cevap golden `answer_hint` ile karşılaştırılır; (2) **faithfulness**: cevaptaki her iddia bağlamda var mı; (3) **atıf doğruluğu**: her iddia + `[K]` çifti için kaynak iddiayı gerçekten destekliyor mu. Aynı atıf kontrolü `/ask`'te de çalışır: desteklenmeyen atıf kullanıcıya uyarı olarak gösterilir | Golden + zor set için üç ayrı skor, kategori bazlı ve arama skorlarından ayrı raporlanıyor. Hakem cevaplayan modelden farklı ve daha büyük (aynı modelin kendini puanlaması yanlı); hakem kararları 10 soruda elle kontrol edildi. Her pipeline değişikliğinde tek komutla yeniden koşuluyor. **Öncelik 1:** Gün 2'de h02 yanlış olduğu halde tüm kod kontrollerinden temiz geçti |
 | 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 8B | Doğruluk + hız tablosu (kısaltıldı: 3 yerine 2 model; her model GB'larca indirme + uzun eval) |
-| 4.6 ⛔ | Chunk boyutu deneyi (800 / 1500 / madde bütünü) | **Yapılmıyor.** Her boyut için yeniden ingest + tüm ölçümler gerekiyor. Madde bazlı parçalamanın gerekçesi yapısal: kanunun doğal birimi madde, atıf ve eval etiketleri maddeye yapılıyor; uzun maddeler zaten parçalanıyor |
-| 4.7 ⛔ | CI kapısı: Recall düşerse build kırılır | **Yapılmıyor** (vakit kalırsa yerel eşik betiği). GitHub Actions'ta Ollama + Qdrant + embedding modeli çalıştırmak bu süreye sığmıyor; fikir anlatılabilir: eval zaten tek komut ve sonuç `metrics.json`'da |
-| 4.8 | **RAG'siz baz çizgisi:** aynı sorular (1) belgesiz, (2) 4982'nin tamamı bağlamda, (3) RAG ile | Üç yöntemin doğruluk, hız ve kaynak gösterme tablosu |
-| 4.9 | (Opsiyonel, en son) Sorgu yeniden yazma: LLM soruyu kanun diline çevirip öyle arar | Zor sette h03, h07 kaçışları çözülüyor mu; golden'ı bozuyor mu |
+| 4.6 | **Parçalama stratejisi karşılaştırması**, üç strateji değiştirilebilir: (1) sabit boyut + örtüşme (baz çizgisi), (2) yapıya duyarlı: madde bazlı (mevcut), (3) anlamsal: ardışık cümlelerin embedding benzerliği düşünce bölünür. Her strateji ayrı koleksiyon; her parçada strateji adı ve kapsadığı madde(ler) metadata'da | Aynı eval (Recall@k, MRR ve 4.4 cevap metrikleri) üç stratejide koşuldu; hangi stratejinin hangi metrikte kazandığını gösteren rapor. Eval etiketleri madde düzeyinde: birden çok maddeyi kapsayan parça, kapsadığı her madde için isabet sayılır |
+| 4.7 | **CI regresyon kapısı:** her pull request'te GitHub Actions eval'i çalıştırır; Recall@10, `main`'deki referans sonuca göre 1 puandan (0.01) fazla düşerse PR başarısız olur. Workflow içinde Qdrant servis konteyneri ve Ollama (`bge-m3`) ayağa kalkar, korpus indekslenir, golden set koşulur, `metrics.json` referansla karşılaştırılır. Soru seti dosyası versiyonlu (hash). Korpus PDF'leri şu an git'te değil (`.gitignore`): CI için repoya eklenir (kamuya açık, ~3 MB) ya da workflow'da indirilir | Kapı bağlı ve **kasten kötü bir değişiklikle kırıldığı gösterildi** (örnek PR: kırmızı CI). Karşılaştırma raporu PR'da görünüyor. Not: 35 cevaplı soruda tek soru ≈ 0.03, yani tek bir sorunun kaçması bile kapıyı kırar |
+| 4.9 | **Güven puanı** (composite confidence score), her cevapla birlikte döner: (1) **retrieval confidence**: üst parçaların alaka skoru (dense benzerliği / reranker skoru); (2) **citation coverage**: iddiaların yüzde kaçının doğrulanmış atfı var (4.4 hakemi); (3) **answer completeness**: sorunun tüm parçaları cevaplandı mı (4.4 hakemi). Retrieval confidence eşiğin altındaysa model cevap üretmez (**abstention**): ne bulunduğu, ne bulunamadığı ve elle bakılacak maddeler yapılandırılmış olarak döner | `/ask` yanıtında ve Soru sor ekranında boyut boyut görünüyor. Eşik golden'la değil ayrı bir setle seçildi (test setine göre ayar olmasın); cevapsız sorularda ret oranı ve cevaplı sorularda yanlış ret oranı eşikle birlikte raporlandı |
 
 
 ## Gün 5: Dağıtım ve hazırlık ⬜
 
 | # | İş | Bitti sayılır |
 |---|---|---|
-| 5.1 | Dockerfile (API + MCP server) | Konteynerde çalışıyor |
-| 5.2 | Kubernetes (OrbStack), minimal: Deployment, Service, probe'lar (`/health` hazır, 2.7) | `kubectl get pods` hepsi Running (kısaltıldı) |
-| 5.3 | Qdrant için PersistentVolume, ConfigMap/Secret | Manifest taslağı + anlatım, uygulanmıyor (kısaltıldı) |
-| 5.4 | HPA ve NetworkPolicy taslağı | Manifest hazır, anlatabiliyorum |
+| 5.1 | **Docker Compose:** API, Qdrant ve Streamlit arayüzü tek komutla ayağa kalkar (Ollama host'ta). **Seed script** korpusu indirip indeksler: inceleyen kişi `docker compose up` ve tek komutla sistemi deneyebilir | Temiz bir makinede `docker compose up` + seed ile `/ask` ve arayüz çalışıyor; README'de adımlar |
 | 5.5 | **README**: sayılar önce, "işe yaramayanlar" bölümü (hibrit, v3 prompt, iyimser golden) ve "bilinçli olarak yapılmayanlar" | 1 dakikada proje anlaşılıyor |
 | 5.6 | `SOZLUK.md` son tekrar | Hiçbir terimde takılmıyorum |
+| 5.7 | API: `GET /documents` (indeksli kanunlar, parça sayısı, koleksiyon) ve `POST /ingest` (yeni PDF/TXT/MD yükler, seçilen stratejiyle parçalayıp indeksler; dense ve BM25 indeksi birlikte güncellenir) | Belge yükleme komut satırı dışında API'den de yapılabiliyor; OpenAPI sayfasında görünüyor, testli |
 
 ---
 

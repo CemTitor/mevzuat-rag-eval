@@ -67,7 +67,7 @@ export function registerTools(server: McpServer, f: Fetch = fetch): void {
       inputSchema: {
         question: z.string().min(1).max(1000).describe("Doğal dilde soru, ör. 'Pazarlık usulü hangi hallerde uygulanır?'"),
         n: z.number().int().min(1).max(10).default(5).describe("Kaç madde dönsün"),
-        retriever: z.enum(["dense", "dense_rerank", "hybrid", "bm25_f5"]).default("dense")
+        retriever: z.enum(["dense", "dense_rerank", "hybrid", "bm25"]).default("dense")
           .describe("Arama yöntemi; varsayılan dense (ölçümlerde en iyisi)"),
       },
       annotations: READ_ONLY,

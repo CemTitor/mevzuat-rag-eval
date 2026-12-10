@@ -59,10 +59,9 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 | 1 | `day1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
 | 2 | `day2_dense_clean` | + dipnot temizliği (koleksiyon `mevzuat_clean`) | 40 / `c7866ff604` | **0.84** | 0.97 | **0.94** | 1.00 | 0.88 | 1.00 | 1.00 |
 | 2 | `day2_bm25_clean` | Sadece BM25 (karşılaştırma için) | 40 / `c7866ff604` | 0.39 | 0.64 | 0.54 | 0.93 | 0.62 | 0.29 | 0.30 |
-| 2 | `day2_bm25f5_clean` | BM25 + Türkçe 5 harf kök kesme | 40 / `c7866ff604` | 0.39 | 0.71 | 0.54 | 1.00 | 0.62 | 0.43 | 0.40 |
-| 2 | `day2_hybrid_clean` | dense + BM25-F5, RRF (k=60) | 40 / `c7866ff604` | 0.57 | 0.84 | 0.71 | 1.00 | 0.75 | 0.86 | 0.50 |
+| 2 | `day2_hybrid_clean` | dense + BM25, RRF (k=60) | 40 / `c7866ff604` | 0.56 | 0.81 | 0.70 | 1.00 | 0.88 | 0.57 | 0.50 |
 | 2 | `day2_dense_rerank_clean` | dense top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | **1.00** | 0.91 | 1.00 | **1.00** | 1.00 | 1.00 |
-| 2 | `day2_hybrid_rerank_clean` | hibrit top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.76 | 0.97 | 0.88 | 1.00 | 1.00 | 1.00 | 0.80 |
+| 2 | `day2_hybrid_rerank_clean` | hibrit top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | 0.99 | 0.91 | 1.00 | 1.00 | 1.00 | 0.90 |
 
 ### Zor sorular (Gün 2.0, `eval/hard.jsonl`, ayrı set)
 
@@ -72,10 +71,9 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 |---|---|---|---|---|---|
 | `day2_hard_dense` | 10 / `e366c55158` | **0.45** | 0.70 | **0.61** | 0.97 |
 | `day2_hard_bm25` | 10 / `e366c55158` | 0.10 | 0.20 | 0.16 | 0.64 |
-| `day2_hard_bm25_f5` | 10 / `e366c55158` | 0.10 | 0.20 | 0.17 | 0.71 |
-| `day2_hard_hybrid` | 10 / `e366c55158` | 0.20 | 0.60 | 0.38 | 0.84 |
+| `day2_hard_hybrid` | 10 / `e366c55158` | 0.20 | 0.55 | 0.39 | 0.81 |
 | `day2_hard_dense_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 1.00 |
-| `day2_hard_hybrid_rerank` | 10 / `e366c55158` | 0.35 | 0.75 | 0.56 | 0.97 |
+| `day2_hard_hybrid_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 0.99 |
 
 İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/day1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
 
@@ -83,8 +81,7 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 - **Dipnot temizliği işe yaradı, ama az:** R@1 0.81 → 0.84, MRR 0.93 → 0.94. 951 parça 878'e indi, medyan parça 1062 → 826 karakter. 657'nin metninin %16'sı dipnottu.
 - **BM25 tek başına zayıf:** R@5 0.64. Parafraz (0.29) ve çok madde (0.30) sorularında kelime örtüşmesi düşük, beklenen sonuç.
-- **Türkçe kök kesme (F5) BM25'e yardım etti:** R@5 0.64 → 0.71. "kurulun / kurulu / kurulca" aynı köke iniyor.
-- **Hibrit (RRF) dense'ten kötü çıktı:** R@5 0.97 → 0.84. RRF iki listeye eşit ağırlık verir. Listelerden biri (BM25) çok daha zayıfsa iyi listeyi aşağı çeker. "Hibrit her zaman daha iyidir" varsayımı bu veri setinde tutmadı.
+- **Hibrit (RRF) dense'ten kötü çıktı:** R@5 0.97 → 0.81. RRF iki listeye eşit ağırlık verir. Listelerden biri (BM25) çok daha zayıfsa iyi listeyi aşağı çeker. "Hibrit her zaman daha iyidir" varsayımı bu veri setinde tutmadı.
 - **k07 hâlâ çözülmedi:** BM25'te M19 1. sırada, çünkü kısa ve sorudaki kurum adını birebir içeriyor. Doğru madde M21 sadece "Kurul" diyor ve uzun olduğu için uzunluk cezası alıyor (BM25 12. sıra).
 - **Bilinçli olarak yapılmayan:** RRF ağırlığını ayarlamak. 35 soruda ağırlık ayarlamak test setine göre ayar (overfitting) olur. Sıradaki deneme reranker: soruyu ve parçayı birlikte okuduğu için k07 tipi soruları çözmesi beklenir.
 - **Reranker (cross-encoder) iki yönlü etki yaptı:**
@@ -92,14 +89,14 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
   - Ama R@1 0.84 → 0.77, MRR 0.94 → 0.91. En çok parafraz düştü (R@1 0.86 → 0.57): p01, p06, p07'de doğru madde 1.'den 2.'ye indi. Reranker'ın 1. sıraya koyduğu maddeler komşu maddeler (p01: pazarlık yerine doğrudan temin M22, p07: katılamayacaklar M11 yerine yasak fiiller M58) ya da tanım maddesi (c03: M4).
   - 9 soruda sıra değişti: 3'ü iyileşti (t09, k07, p05), 6'sı kötüleşti, ama hepsi 1 sıra kayma.
   - Hız: dense 40 soruyu ~2 sn'de, reranker'lı ~74 sn'de ölçtü (soru başına ~2 sn ek, MacBook MPS). Ayrıca 2.2 GB model ve torch gerektiriyor.
-  - Hibrit + reranker dense + reranker'dan kötü: BM25'in getirdiği zayıf adaylar reranker'ı da yanıltıyor (cok_madde R@5 0.80).
+  - Hibrit + reranker, dense + reranker'a çok yakın (R@5 0.99 / 1.00; cok_madde 0.90 / 1.00): reranker BM25'in zayıf adaylarını büyük ölçüde eliyor, ama hibrit yine bir şey kazandırmıyor.
 - **Karar:** Fark 35 soruda 1-2 soruluk, gürültü seviyesinde. Kesin bir kazanç yok. Varsayılan `dense` kalıyor, `dense_rerank` seçenek olarak duruyor. LLM ilk 5'i göreceği için asıl karar cevap üretiminde verilecek: aynı sorularla dense ve dense_rerank'in **cevap doğruluğu** karşılaştırılacak.
 - **Gün 2.0, zor sorular: golden skorları iyimsermiş.**
   - Dense R@5 0.97 → **0.70**, R@1 0.84 → 0.45. Golden'daki parafraz soruları tek cümlelik ve kısa; gerçek kullanıcı sorusu gibi senaryo ve günlük dil içerince dense de kaçırıyor.
   - Tamamen kaçan iki soru (ilk 20'de yok): h03 "bütün memurlar anlaşıp işe gitmese" (657 m.26 toplu hareket yasağı; arama izin maddelerini getiriyor) ve h07 "bakanlıktan yeni analiz hazırlamasını isteyebilir miyim" (4982 m.7; soru "bilgi edinme" demiyor, arama 657'ye gidiyor). Sorunun **konusu** kanun diline çevrilmeden bulunamıyor.
-  - BM25 burada çöküyor (R@5 0.20): kelime örtüşmesi yok. Hibrit de dense'in altında kalıyor (0.60), golden'daki sonuçla aynı yönde.
+  - BM25 burada çöküyor (R@5 0.20): kelime örtüşmesi yok. Hibrit de dense'in altında kalıyor (0.55), golden'daki sonuçla aynı yönde.
   - **Reranker zor sette yardım etti:** R@5 0.70 → 0.80 (h01 7. sıradan 4.'ye). Golden'da ise R@1'i düşürmüştü. Ama 10 soruda bir soru = 0.10; bu tek başına kararı değiştirmeye yetmez. Not: reranker'ın değeri soru zorlaştıkça artıyor olabilir, Gün 4'te daha büyük zor setle bakılacak.
-  - Yapılmayan: sorgu genişletme / sorgu yeniden yazma (LLM soruyu kanun diline çevirsin). h03 ve h07 tipi kaçışlar için doğru araç bu olabilir, ama 10 soruya göre ayar olmaması için Gün 4'te ayrı ölçülecek.
+  - Yapılmayan: sorgu genişletme / sorgu yeniden yazma (LLM soruyu kanun diline çevirsin). h03 ve h07 tipi kaçışlar için doğru araç bu olabilir, ama 10 soruya göre ayar olacağı için denenmedi.
 - **Varsayılan arama:** `dense` + `mevzuat_clean`.
 
 ### Cevap kalitesi (Gün 2'den itibaren)
