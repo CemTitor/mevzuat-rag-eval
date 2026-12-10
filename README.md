@@ -35,7 +35,7 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 - **Dense arama:** `bge-m3` embedding + Qdrant. ✅
 - **Elle gözden geçirilmiş eval seti:** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
 - **Kategori bazlı rapor:** Tek toplam sayıya değil, Recall@k ve MRR'ın kategori kırılımına bakılır. Her çalıştırma `results/` altına rapor, metrik ve soru bazlı sıra dosyası yazar. ✅
-- **Streamlit arayüzü:** Arama, eval sonuçları, günler arası karşılaştırma ve soru seti tek ekranda. ✅
+- **Streamlit arayüzü:** Agent, soru sorma (dense ve hibrit yan yana), arama, eval sonuçları, karşılaştırma ve soru seti tek ekranda; her sekme hangi parçayı kullandığını gösterir. ✅
 - **Arama yöntemleri yan yana ölçüldü:** BM25, BM25 + dense RRF hibrit ve `bge-reranker-v2-m3` (top 20 → top 5). Hibrit bu veride dense'ten kötü çıktı; ölçülmeden "hibrit daha iyidir" denmedi. Varsayılan dense. ✅
 - **Kaynaklı cevap ve citation doğrulama:** `qwen2.5:7b-instruct` sadece bağlamdaki maddelere dayanarak cevap verir, her iddiaya `[K1]` gibi kaynak etiketi koyar. Etiketler kodla kontrol edilir: bağlamda olmayan kaynak, atıfsız cevap, anılıp atıf yapılmayan madde ve çelişkili cevap (hem bilgi verip hem "bulunamadı" demek) kullanıcıya hata ya da uyarı olarak gösterilir. ✅
 - **Ret ölçümü:** Yanlış ret ikiye ayrılır: "arama kaçırdı" (doğru madde bağlamda yok, ret doğru davranış) ve "model kaçırdı" (madde vardı, model reddetti). Uydurma tuzakları kanunun rakam vermediği soruları sorar, cevapta rakam uydurulup uydurulmadığı ölçülür. ✅
@@ -82,9 +82,9 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 | Ölçüm | Sonuç |
 |---|---|
 | Agent (8 çok adımlı soru, agent-v2) | doğru araç **8/8**, tam bilgi 6/8 (agent-v1: 7/8, 5/8) |
-| SQL guardrail | 28 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
+| SQL guardrail | 29 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
 
-- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'te daha büyük modelle denenecek.
+- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'teki model karşılaştırmasında (4.5) tekrar bakılacak.
 
 ### Sonraki ölçümler 🔄
 
@@ -110,12 +110,12 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compo
 | Alan | Şu an kullanılan | Planlanan ([PLAN.md](PLAN.md)) |
 |---|---|---|
 | Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
-| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 / Gemma karşılaştırması |
+| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 8B karşılaştırması, LLM hakem modeli (4.4) |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
-| Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | |
-| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | Cevap kalitesi ölçümü, CI kapısı (GitHub Actions) |
+| Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | Sabit boyutlu ve anlamsal parçalama, karşılaştırma (4.6) |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu; güven puanı; CI kapısı (GitHub Actions) |
 | Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Compose: API + Qdrant + arayüz, `/documents`, `/ingest` |
-| MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | Streamable HTTP transport |
+| MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | |
 | SQL | SQLite (salt-okunur, yetkilendiricili) | |
 | Arayüz | Streamlit, pandas | |
 
@@ -213,7 +213,7 @@ Claude Desktop gibi bir istemciye eklemek için:
 | 3. Salt-okunur bağlantı | `mode=ro` + `PRAGMA query_only` (PostgreSQL'deki salt-okunur kullanıcının karşılığı) | 2. kat devre dışı kalsa bile yazma |
 | 4. Kaynak sınırı | 2 sn süre, 200 satır | Sonsuz özyinelemeli CTE |
 
-28 test (`tests/test_db.py`); her saldırıdan sonra tablonun bozulmadığı da kontrol ediliyor. 2. ve 3. katın **ayrı ayrı** yeterli olduğu, diğeri kapatılarak test ediliyor. Reddedilen sorgu sayısı `/metrics`'te (`sql_rejected_total`).
+29 test (`tests/test_db.py`); her saldırıdan sonra tablonun bozulmadığı da kontrol ediliyor. 2. ve 3. katın **ayrı ayrı** yeterli olduğu, diğeri kapatılarak test ediliyor. Reddedilen sorgu sayısı `/metrics`'te (`sql_rejected_total`).
 
 ## Proje yapısı
 
@@ -225,6 +225,6 @@ Claude Desktop gibi bir istemciye eklemek için:
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü (agent, soru sor, arama, eval, karşılaştırma, soru seti; her sekme hangi parçayı kullandığını gösterir) |
-| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), agent, agent eval'leri, protokol testleri (16), Inspector betikleri |
-| `tests/` | Python birim testleri (107 test; Ollama ve Qdrant gerektirmez) |
+| `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), agent, agent eval'leri, testler (14), Inspector betikleri |
+| `tests/` | Python birim testleri (99 test; Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |

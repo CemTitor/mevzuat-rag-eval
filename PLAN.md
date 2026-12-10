@@ -17,11 +17,11 @@
 
 ```
 Soru → /ask (FastAPI)
-        ├─ BM25 ─┐
-        └─ Dense ┴→ RRF → top 20 → Reranker → top 5 → Qwen (prompt v2) → Cevap + [n] kaynaklar
-                                                                │
-                                                     Citation doğrulama (kodla)
+        └─ Arama: dense (varsayılan) · bm25 · hybrid (RRF) · *_rerank (top 20 → top 5)
+             → Qwen (prompt v2) → Cevap + [K1]..[K5] kaynaklar
+             → Citation doğrulama (kodla) + atıf doğrulama (LLM hakem, 4.4) + güven puanı (4.9)
 Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · query_db (sadece SELECT)
+Belge yükleme: /ingest (5.7) → seçilen parçalama stratejisi (4.6) → dense + BM25 indeksi
 ```
 
 ---

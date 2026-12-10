@@ -402,7 +402,7 @@ Kaynak: 27 AI project.
 1. **"RAG Pipeline with Hybrid Search Over Internal Docs"** (15'lik rehber, Proje 6): Neredeyse birebir aynı. Dense + BM25, RRF, reranker, citation doğrulama, "bilmiyorum" davranışı, elle yazılmış altın set (cevapsız ve çok adımlı sorular dahil), chunking karşılaştırması, FastAPI `/v1/ask`, Qdrant, Docker.
 2. **"Groundtruth"** (6'lık kısa rehber, Proje 04): Bizim eval tarafımız. Kategori bazlı Recall@k ve MRR, üç yapılandırma karşılaştırması (chunk, hibrit/dense, reranker), CI kapısı, "hâlâ başarısız olan sorular ve nedeni" analizi.
 
-**Fark:** Rehberlerdeki projeler OpenAI veya Claude API kullanıyor. Biz veri kurum dışına çıkmasın diye her şeyi kurum içinde, açık ağırlıklı modellerle (Qwen, bge-m3, Ollama) çalıştırıyoruz. MCP + TypeScript + Kubernetes'i birlikte kapsayan bir proje rehberlerde yok. En yakını 15'lik rehberdeki Proje 15 ("Custom + MCP" araç katmanı).
+**Fark:** Rehberlerdeki projeler OpenAI veya Claude API kullanıyor. Biz veri kurum dışına çıkmasın diye her şeyi kurum içinde, açık ağırlıklı modellerle (Qwen, bge-m3, Ollama) çalıştırıyoruz. MCP + TypeScript'i RAG ve eval ile birlikte kapsayan bir proje rehberlerde yok. En yakını 15'lik rehberdeki Proje 15 ("Custom + MCP" araç katmanı).
 
 ### Bizde de olan yapılar
 | Bizdeki yapı | Durum | Rehberde nerede |
@@ -422,7 +422,11 @@ Kaynak: 27 AI project.
 | FastAPI `/ask`, `/metrics` | ✅ | Hybrid RAG, Research Assistant, Gateway |
 | SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
 | Model karşılaştırması | 🔜 | Cost Autopilot, Slotfill |
-| CI kapısı (Recall düşerse build kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
+| CI kapısı (Recall@10 1 puandan fazla düşerse PR kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
+| LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu | 🔜 | Hybrid RAG, Groundtruth, LLM-as-Judge |
+| Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal) | 🔜 | Hybrid RAG, Groundtruth |
+| Güven puanı ve eşik altında cevap vermeme | 🔜 | Hybrid RAG |
+| `/documents`, `/ingest`, Docker Compose + seed script | 🔜 | Hybrid RAG |
 
 ### Teknoloji sözlüğü
 ✅ projede var · 🔜 planda var · işaretsiz: kullanmıyoruz
@@ -436,7 +440,7 @@ Kaynak: 27 AI project.
 - **OpenAI API (GPT-4o, 4o-mini), Claude API (Sonnet, Haiku, Opus)**: Bulut LLM servisleri. Veri dışarı gittiği için kullanmıyoruz.
 - **Ollama** ✅: Açık modelleri yerelde tek komutla çalıştırır.
 - **vLLM** 🔜 (anlatım): Üretimde GPU üzerinde çok kullanıcıya hizmet veren LLM sunucusu.
-- **Llama 3 8B, Mistral 7B** 🔜: Açık ağırlıklı modeller. Gün 4'te Qwen ile karşılaştırma.
+- **Llama 3.1 8B** 🔜: Açık ağırlıklı model. Gün 4'te Qwen ile karşılaştırma (4.5).
 - **LiteLLM**: Farklı LLM sağlayıcılarını tek API arkasında birleştirir.
 - **instructor**: LLM çıktısını Pydantic şemasına uymaya zorlar.
 
@@ -469,7 +473,7 @@ Kaynak: 27 AI project.
 **Değerlendirme**
 - **RAGAS, DeepEval**: Hazır RAG metrikleri (faithfulness, relevance) ve CI entegrasyonu. Biz metrikleri kendimiz yazdık.
 - **lm-eval-harness**: Standart benchmark'larla model ölçer.
-- **LLM-as-judge**: Bir modelin başka bir modelin cevabını puanlaması.
+- **LLM-as-judge** 🔜: Bir modelin başka bir modelin cevabını puanlaması.
 - **Cohen kappa, Spearman**: Hakem modelin insanla ne kadar uyuştuğunu ölçen istatistikler.
 - **scipy.stats**: A/B testinde anlamlılık testi (t-test).
 

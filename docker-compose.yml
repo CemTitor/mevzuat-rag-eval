@@ -13,7 +13,7 @@ services:
 
   # Ollama Mac'te native çalışır (Metal GPU). Konteyner içinde GPU yok, bu yüzden
   # geliştirmede host'taki Ollama'ya http://host.docker.internal:11434 ile bağlanıyoruz.
-  # K8s aşamasında (5. gün) Ollama/vLLM ayrı bir Deployment olacak.
+  # Gün 5.1'de API ve Streamlit arayüzü de bu dosyaya eklenecek (Ollama yine host'ta).
 
 volumes:
   qdrant_data:
