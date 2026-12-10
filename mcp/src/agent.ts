@@ -1,4 +1,4 @@
-// Agent (Gün 3.5): MCP istemcisi + Qwen (Ollama tool calling).
+// Agent (Faz 3.5): MCP istemcisi + Qwen (Ollama tool calling).
 //
 // Döngü:
 //   1. MCP sunucusundan araç listesini al (tools/list), Ollama'nın tool formatına çevir.
@@ -16,10 +16,10 @@ export const MODEL = process.env.LLM_MODEL ?? "qwen2.5:7b-instruct";
 const MAX_STEPS = 6;              // en çok kaç model çağrısı (sonsuz araç döngüsüne karşı)
 const MAX_TOOL_CHARS = 3000;      // araç çıktısı kırpılır: 657 m.4 tek başına 8000+ karakter, bağlam 8k token
 
-// Sistem prompt'u sürümlü (Gün 2'deki prompt YAML'ları gibi): eski sürüm silinmez, eval her ikisini ölçebilir.
+// Sistem prompt'u sürümlü (Faz 2'deki prompt YAML'ları gibi): eski sürüm silinmez, eval her ikisini ölçebilir.
 // AGENT_PROMPT=agent-v1 ile eski sürüm seçilir.
 const PROMPTS = {
-  // v1: araç listesi + genel kurallar. Ölçüm (day3_agent_v1): 5/8. Hatalar: cevapta bir parça unutuldu (a01),
+  // v1: araç listesi + genel kurallar. Ölçüm (phase3_agent_v1): 5/8. Hatalar: cevapta bir parça unutuldu (a01),
   // query_db hiç çağrılmadan yıl uyduruldu (a03), SQL hatası düzeltilmeden aramaya geçilip sayı uyduruldu (a04).
   "agent-v1": `Sen kamu mevzuatı (4734 Kamu İhale, 657 Devlet Memurları, 4982 Bilgi Edinme, 6698 KVKK) konusunda araç kullanan bir asistansın.
 

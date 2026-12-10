@@ -1,8 +1,8 @@
 """Cevap kalitesi eval'i: golden setteki her soruyu uçtan uca sorar (arama + Qwen) ve ölçer.
 
-  uv run python -m scripts.run_answers --name day2_answers_dense_v1
-  uv run python -m scripts.run_answers --name day2_answers_rerank_v1 --retriever dense_rerank   (--group rerank)
-  uv run python -m scripts.run_answers --name day2_answers_dense_v2 --prompt v2
+  uv run python -m scripts.run_answers --name phase2_answers_dense_v1
+  uv run python -m scripts.run_answers --name phase2_answers_rerank_v1 --retriever dense_rerank   (--group rerank)
+  uv run python -m scripts.run_answers --name phase2_answers_dense_v2 --prompt v2
 
 Ölçülenler (hepsi kodla, LLM hakem yok):
   Cevaplı sorular
@@ -22,11 +22,11 @@
     ret ya da rakamsız kısmi cevap. Her sorunun "forbidden" kalıbı model çalıştırılmadan yazıldı;
     cevapta geçerse "uydurma şüphesi". Kalıp kaba bir süzgeç: tüm tuzak cevapları raporda, elle bakılır.
   Ölçülmeyen: cevabın İÇERİK olarak doğru olup olmadığı (answer_hint ile karşılaştırma). O
-  faithfulness / LLM hakem işi (Gün 4.4). Rapordaki cevap metinleri elle bakmak için.
+  faithfulness / LLM hakem işi (Faz 4.4). Rapordaki cevap metinleri elle bakmak için.
 
 Çıktılar: results/<ad>/metrics.json, answers.jsonl, rapor.md
 Puanlama kuralı değişirse LLM'i tekrar çağırmadan yeniden puanla:
-  uv run python -m scripts.run_answers --rescore day2_answers_dense_v1
+  uv run python -m scripts.run_answers --rescore phase2_answers_dense_v1
 Not: Ollama çıktısı temperature 0 + seed ile bile önbellek durumuna göre küçük farklar
 gösterebilir; aynı yapılandırmayı iki kez çalıştırıp farka bakmak gürültüyü ölçer.
 """
@@ -163,7 +163,7 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
         for i in r["issues"]:
             L.append(f"**{i.split(':')[0].capitalize()}:** {i.split(': ', 1)[1]}  ")
         L += ["", "> " + r["answer"].replace("\n", "\n> "), ""]
-    L += ["", f"Notlar günlük dosyada: `results/notlar/{meta['name'].split('_')[0]}.md`", ""]
+    L += ["", f"Notlar faz dosyasında: `results/notlar/{meta['name'].split('_')[0]}.md`", ""]
     return "\n".join(L)
 
 
@@ -212,7 +212,7 @@ def main() -> None:
     from app.answer import ask
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", help="ör. day2_answers_dense_v1")
+    ap.add_argument("--name", help="ör. phase2_answers_dense_v1")
     ap.add_argument("--rescore", metavar="AD", help="kaydedilmiş çalıştırmayı LLM'siz yeniden puanla")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--prompt", default=settings.prompt_version)

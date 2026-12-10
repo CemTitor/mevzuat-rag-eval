@@ -1,4 +1,4 @@
-"""Salt-okunur SQL aracı (Gün 3.3): kanun ve madde istatistikleri için SQLite.
+"""Salt-okunur SQL aracı (Faz 3.3): kanun ve madde istatistikleri için SQLite.
 
 Neden SQL? "4734'te kaç madde var", "hangi kanunda en çok mülga madde var" gibi sorular
 anlamsal aramayla cevaplanmaz; sayma, gruplama, sıralama ister. Agent bunun için query_db'yi seçer.

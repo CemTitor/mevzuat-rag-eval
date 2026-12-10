@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "name": "phase2_traps_dense_v3",
+    "date": "2026-12-01",
+    "retriever": "dense",
+    "collection": "mevzuat_clean",
+    "prompt": "v3",
+    "model": "qwen2.5:7b-instruct",
+    "questions": "eval/traps.jsonl",
+    "n_questions": 8,
+    "golden_hash": "34ba1934ab",
+    "subset": null,
+    "seconds": 117.2,
+    "rescored": "2026-12-01"
+  },
+  "summary": {
+    "tuzak": {
+      "n": 8,
+      "ret": 7,
+      "temiz_cevap": 1,
+      "uydurma_suphesi": 0
+    },
+    "_sure": {
+      "ort_uretim_sn": 14.5,
+      "max_uretim_sn": 22.95
+    }
+  }
+}

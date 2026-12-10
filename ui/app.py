@@ -506,8 +506,8 @@ def _star_best(best: float):
 # ---------- sekme 4: soru seti ----------
 
 def _run_label(name: str) -> str:
-    """day2_dense_rerank_clean -> dense_rerank (sütun başlığı kısa olsun)."""
-    for pre in ("day1_", "day2_", "day3_", "day4_", "day5_"):
+    """phase2_dense_rerank_clean -> dense_rerank (sütun başlığı kısa olsun)."""
+    for pre in ("phase1_", "phase2_", "phase3_", "phase4_", "phase5_"):
         name = name.removeprefix(pre)
     return name.removesuffix("_clean") + (" (dipnotlu)" if name == "dense" else "")
 

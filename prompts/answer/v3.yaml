@@ -3,7 +3,7 @@ version: v3
 created: 2026-12-01
 change_note: >
   v2 + tek değişiklik: cevap ya cevaptır ya rettir, ikisi birlikte olmaz.
-  v2'de 3 çelişkili cevap çıktı (t13, c02, c04; results/day2_answers_dense_v2): model atıflı
+  v2'de 3 çelişkili cevap çıktı (t13, c02, c04; results/phase2_answers_dense_v2): model atıflı
   cevap verip sonuna/başına ret cümlesini de ekledi. Örüntü: bağlam sorunun bir kısmını
   cevaplıyor, model eksik kısım için ret cümlesini kullanıyor. v3: kısmi bilgi varsa ret
   cümlesi yazılmaz, eksik kısım "Bağlamda ... hakkında hüküm yok." diye ayrıca söylenir.

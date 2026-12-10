@@ -1,17 +1,17 @@
 # Sonuçlar: Her adım neye katkı sağladı?
 
-Her gün sonunda aynı soru setiyle ölçüm yapılır ve buraya bir satır eklenir. Amaç, hangi tekniğin (BM25, RRF, reranker, prompt v2, model değişikliği...) sonucu **ne kadar** değiştirdiğini sayıyla görmek.
+Her faz sonunda aynı soru setiyle ölçüm yapılır ve buraya bir satır eklenir. Amaç, hangi tekniğin (BM25, RRF, reranker, prompt v2, model değişikliği...) sonucu **ne kadar** değiştirdiğini sayıyla görmek.
 
 ## Nasıl çalıştırılır
 
 ```bash
-uv run python -m scripts.run_eval --name day1_dense --retriever dense
+uv run python -m scripts.run_eval --name phase1_dense --retriever dense
 ```
 
 Reranker'lı yöntemler (`dense_rerank`, `hybrid_rerank`) torch gerektirir, ayrı grupla çalıştırılır:
 
 ```bash
-HF_HUB_OFFLINE=1 uv run --group rerank python -m scripts.run_eval --name day2_dense_rerank_clean --retriever dense_rerank --collection mevzuat_clean
+HF_HUB_OFFLINE=1 uv run --group rerank python -m scripts.run_eval --name phase2_dense_rerank_clean --retriever dense_rerank --collection mevzuat_clean
 ```
 
 Her çalıştırma `results/<ad>/` altına üç dosya yazar:
@@ -22,23 +22,23 @@ Her çalıştırma `results/<ad>/` altına üç dosya yazar:
 | `metrics.json` | Özet sayılar (aşağıdaki tabloya buradan kopyalanır) |
 | `per_question.jsonl` | Her sorunun sırası ve ilk 5 sonucu (ayrıntılı inceleme için) |
 
-Varsayılan koleksiyon `.env`'deki `COLLECTION` (şu an `mevzuat_clean`, dipnotsuz). Gün 1'i tekrar etmek için `--collection mevzuat`.
+Varsayılan koleksiyon `.env`'deki `COLLECTION` (şu an `mevzuat_clean`, dipnotsuz). Faz 1'i tekrar etmek için `--collection mevzuat`.
 
 ### Cevap kalitesi eval'i
 
 ```bash
-uv run python -m scripts.run_answers --name day2_answers_dense_v1                 # 40 soru, ~12 dk
+uv run python -m scripts.run_answers --name phase2_answers_dense_v1                 # 40 soru, ~12 dk
 uv run python -m scripts.run_answers --name deneme --only t09,c01,n03              # hızlı deneme
-uv run python -m scripts.run_answers --name day2_traps_dense_v2 --questions eval/traps.jsonl   # uydurma tuzakları, 8 soru
-uv run python -m scripts.run_eval --name day2_hard_dense --questions eval/hard.jsonl            # zor sorular, arama
-uv run python -m scripts.run_answers --name day2_hard_answers_dense_v2 --questions eval/hard.jsonl
+uv run python -m scripts.run_answers --name phase2_traps_dense_v2 --questions eval/traps.jsonl   # uydurma tuzakları, 8 soru
+uv run python -m scripts.run_eval --name phase2_hard_dense --questions eval/hard.jsonl            # zor sorular, arama
+uv run python -m scripts.run_answers --name phase2_hard_answers_dense_v2 --questions eval/hard.jsonl
 ```
 
 `results/<ad>/` altına `rapor.md`, `metrics.json`, `answers.jsonl` (her sorunun cevabı, bağlamı, atıfları) yazar.
 
 ### Notlar
 
-Notlar çalıştırma başına değil **gün başına** tek dosyada: `results/notlar/day1.md`, `results/notlar/day2.md`, ... Gün sonunda o günün bütün çalıştırmaları için bir kez yazılır.
+Notlar çalıştırma başına değil **faz başına** tek dosyada: `results/notlar/phase1.md`, `results/notlar/phase2.md`, ... Faz sonunda o fazın bütün çalıştırmaları için bir kez yazılır.
 
 ## Arayüzden görmek
 
@@ -52,19 +52,19 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 **Kural:** Satırları sadece **aynı soru setiyle** (aynı hash) karşılaştır. Soru seti değişirse eski yapılandırmalar yeni setle tekrar çalıştırılır ve tablo yeniden kurulur.
 
-### Yeni golden set (Gün 4.0, `eval/golden.jsonl`, 100 soru, hash `7159cb6dd5`)
+### Yeni golden set (Faz 4.0, `eval/golden.jsonl`, 100 soru, hash `7159cb6dd5`)
 
 Sorular internetteki hazır soru-cevap kaynaklarından alındı, sistemi bilen biri tarafından yazılmadı: KVKK için Kişisel Verileri Koruma Kurumu'nun *100 Soruda KVKK* kitapçığı (53 soru, 3'ü iki sorunun birleşimi), 657 için Akdeniz Üniversitesi hizmet içi eğitim testi (37) ve memurlar.net izin listesi (10). Cevaplar kanun metnine göre yeniden yazıldı, her sorunun beklenen maddesi metinle kontrol edildi. Hepsi cevaplı (cevapsız soru yok; ret ölçümü için `golden_v1` ve `traps` duruyor). Aşağıdaki tablolar eski 40 soruluk setle (`golden_v1`, hash `c7866ff604`) **karşılaştırılamaz**.
 
 | Yöntem | R@1 | R@5 | R@10 | MRR | KVKK R@5 (53) | 657 R@5 (47) |
 |---|---|---|---|---|---|---|
-| `day4_g100_dense` | 0.74 | 0.93 | 0.97 | 0.84 | 0.90 | 0.96 |
-| `day4_g100_bm25` | 0.50 | 0.80 | 0.87 | 0.64 | 0.75 | 0.85 |
-| `day4_g100_hybrid` | 0.64 | 0.90 | 0.95 | 0.77 | 0.86 | 0.94 |
-| `day4_g100_dense_rerank` | **0.82** | **0.98** | **0.99** | **0.90** | 0.97 | 1.00 |
-| `day4_g100_hybrid_rerank` | **0.82** | 0.97 | 0.98 | 0.89 | 0.95 | 1.00 |
+| `phase4_g100_dense` | 0.74 | 0.93 | 0.97 | 0.84 | 0.90 | 0.96 |
+| `phase4_g100_bm25` | 0.50 | 0.80 | 0.87 | 0.64 | 0.75 | 0.85 |
+| `phase4_g100_hybrid` | 0.64 | 0.90 | 0.95 | 0.77 | 0.86 | 0.94 |
+| `phase4_g100_dense_rerank` | **0.82** | **0.98** | **0.99** | **0.90** | 0.97 | 1.00 |
+| `phase4_g100_hybrid_rerank` | **0.82** | 0.97 | 0.98 | 0.89 | 0.95 | 1.00 |
 
-| Cevap (`day4_g100_answers_dense_v2`, dense + prompt v2) | Sonuç |
+| Cevap (`phase4_g100_answers_dense_v2`, dense + prompt v2) | Sonuç |
 |---|---|
 | Cevap verdi | 87 / 100 |
 | Yanlış ret | 13: model 9 (madde bağlamdaydı), arama 4 |
@@ -79,30 +79,30 @@ Sorular internetteki hazır soru-cevap kaynaklarından alındı, sistemi bilen b
 
 ### Arama kalitesi, eski set (`golden_v1`, 40 soru, cevapsız sorular hariç)
 
-| Gün | Çalıştırma | Ne eklendi | Soru / hash | R@1 | R@5 | MRR | tek_madde R@5 | kelime_kesin R@5 | parafraz R@5 | cok_madde R@5 |
+| Faz | Çalıştırma | Ne eklendi | Soru / hash | R@1 | R@5 | MRR | tek_madde R@5 | kelime_kesin R@5 | parafraz R@5 | cok_madde R@5 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `day1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
-| 2 | `day2_dense_clean` | + dipnot temizliği (koleksiyon `mevzuat_clean`) | 40 / `c7866ff604` | **0.84** | 0.97 | **0.94** | 1.00 | 0.88 | 1.00 | 1.00 |
-| 2 | `day2_bm25_clean` | Sadece BM25 (karşılaştırma için) | 40 / `c7866ff604` | 0.39 | 0.64 | 0.54 | 0.93 | 0.62 | 0.29 | 0.30 |
-| 2 | `day2_hybrid_clean` | dense + BM25, RRF (k=60) | 40 / `c7866ff604` | 0.56 | 0.81 | 0.70 | 1.00 | 0.88 | 0.57 | 0.50 |
-| 2 | `day2_dense_rerank_clean` | dense top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | **1.00** | 0.91 | 1.00 | **1.00** | 1.00 | 1.00 |
-| 2 | `day2_hybrid_rerank_clean` | hibrit top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | 0.99 | 0.91 | 1.00 | 1.00 | 1.00 | 0.90 |
+| 1 | `phase1_dense` | Madde bazlı chunk + bge-m3 dense | 40 / `c7866ff604` | 0.81 | 0.97 | 0.93 | 1.00 | 0.88 | 1.00 | 1.00 |
+| 2 | `phase2_dense_clean` | + dipnot temizliği (koleksiyon `mevzuat_clean`) | 40 / `c7866ff604` | **0.84** | 0.97 | **0.94** | 1.00 | 0.88 | 1.00 | 1.00 |
+| 2 | `phase2_bm25_clean` | Sadece BM25 (karşılaştırma için) | 40 / `c7866ff604` | 0.39 | 0.64 | 0.54 | 0.93 | 0.62 | 0.29 | 0.30 |
+| 2 | `phase2_hybrid_clean` | dense + BM25, RRF (k=60) | 40 / `c7866ff604` | 0.56 | 0.81 | 0.70 | 1.00 | 0.88 | 0.57 | 0.50 |
+| 2 | `phase2_dense_rerank_clean` | dense top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | **1.00** | 0.91 | 1.00 | **1.00** | 1.00 | 1.00 |
+| 2 | `phase2_hybrid_rerank_clean` | hibrit top 20 → bge-reranker-v2-m3 | 40 / `c7866ff604` | 0.77 | 0.99 | 0.91 | 1.00 | 1.00 | 1.00 | 0.90 |
 
-### Zor sorular (Gün 2.0, `eval/hard.jsonl`, ayrı set)
+### Zor sorular (Faz 2.0, `eval/hard.jsonl`, ayrı set)
 
 10 soru, günlük dil ya da senaryo, kanun terimi yok (ör. "kayınpederi vefat eden memur" ↔ "eşinin babasının ölümü"). Daha önce sorulmamış maddeler. Golden'dan ayrı dosya: golden hash'i değişmedi, bu tablo yukarıdakiyle aynı ölçekte ama **farklı sette**.
 
 | Çalıştırma | Soru / hash | R@1 | R@5 | MRR | Golden R@5 (karşılaştırma) |
 |---|---|---|---|---|---|
-| `day2_hard_dense` | 10 / `e366c55158` | **0.45** | 0.70 | **0.61** | 0.97 |
-| `day2_hard_bm25` | 10 / `e366c55158` | 0.10 | 0.20 | 0.16 | 0.64 |
-| `day2_hard_hybrid` | 10 / `e366c55158` | 0.20 | 0.55 | 0.39 | 0.81 |
-| `day2_hard_dense_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 1.00 |
-| `day2_hard_hybrid_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 0.99 |
+| `phase2_hard_dense` | 10 / `e366c55158` | **0.45** | 0.70 | **0.61** | 0.97 |
+| `phase2_hard_bm25` | 10 / `e366c55158` | 0.10 | 0.20 | 0.16 | 0.64 |
+| `phase2_hard_hybrid` | 10 / `e366c55158` | 0.20 | 0.55 | 0.39 | 0.81 |
+| `phase2_hard_dense_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 1.00 |
+| `phase2_hard_hybrid_rerank` | 10 / `e366c55158` | 0.35 | **0.80** | 0.56 | 0.99 |
 
-İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/day1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
+İlk 23 soruluk ölçüm (hash `5ef30cdef9`) `_arsiv/phase1_dense_23soru/` altında duruyor. Soru seti değiştiği için yukarıdaki tabloyla karşılaştırılmaz.
 
-### Gün 2 bulguları (arama)
+### Faz 2 bulguları (arama)
 
 - **Dipnot temizliği işe yaradı, ama az:** R@1 0.81 → 0.84, MRR 0.93 → 0.94. 951 parça 878'e indi, medyan parça 1062 → 826 karakter. 657'nin metninin %16'sı dipnottu.
 - **BM25 tek başına zayıf:** R@5 0.64. Parafraz (0.29) ve çok madde (0.30) sorularında kelime örtüşmesi düşük, beklenen sonuç.
@@ -116,31 +116,31 @@ Sorular internetteki hazır soru-cevap kaynaklarından alındı, sistemi bilen b
   - Hız: dense 40 soruyu ~2 sn'de, reranker'lı ~74 sn'de ölçtü (soru başına ~2 sn ek, MacBook MPS). Ayrıca 2.2 GB model ve torch gerektiriyor.
   - Hibrit + reranker, dense + reranker'a çok yakın (R@5 0.99 / 1.00; cok_madde 0.90 / 1.00): reranker BM25'in zayıf adaylarını büyük ölçüde eliyor, ama hibrit yine bir şey kazandırmıyor.
 - **Karar:** Fark 35 soruda 1-2 soruluk, gürültü seviyesinde. Kesin bir kazanç yok. Varsayılan `dense` kalıyor, `dense_rerank` seçenek olarak duruyor. LLM ilk 5'i göreceği için asıl karar cevap üretiminde verilecek: aynı sorularla dense ve dense_rerank'in **cevap doğruluğu** karşılaştırılacak.
-- **Gün 2.0, zor sorular: golden skorları iyimsermiş.**
+- **Faz 2.0, zor sorular: golden skorları iyimsermiş.**
   - Dense R@5 0.97 → **0.70**, R@1 0.84 → 0.45. Golden'daki parafraz soruları tek cümlelik ve kısa; gerçek kullanıcı sorusu gibi senaryo ve günlük dil içerince dense de kaçırıyor.
   - Tamamen kaçan iki soru (ilk 20'de yok): h03 "bütün memurlar anlaşıp işe gitmese" (657 m.26 toplu hareket yasağı; arama izin maddelerini getiriyor) ve h07 "bakanlıktan yeni analiz hazırlamasını isteyebilir miyim" (4982 m.7; soru "bilgi edinme" demiyor, arama 657'ye gidiyor). Sorunun **konusu** kanun diline çevrilmeden bulunamıyor.
   - BM25 burada çöküyor (R@5 0.20): kelime örtüşmesi yok. Hibrit de dense'in altında kalıyor (0.55), golden'daki sonuçla aynı yönde.
-  - **Reranker zor sette yardım etti:** R@5 0.70 → 0.80 (h01 7. sıradan 4.'ye). Golden'da ise R@1'i düşürmüştü. Ama 10 soruda bir soru = 0.10; bu tek başına kararı değiştirmeye yetmez. Not: reranker'ın değeri soru zorlaştıkça artıyor olabilir, Gün 4'te daha büyük zor setle bakılacak.
+  - **Reranker zor sette yardım etti:** R@5 0.70 → 0.80 (h01 7. sıradan 4.'ye). Golden'da ise R@1'i düşürmüştü. Ama 10 soruda bir soru = 0.10; bu tek başına kararı değiştirmeye yetmez. Not: reranker'ın değeri soru zorlaştıkça artıyor olabilir, Faz 4'te daha büyük zor setle bakılacak.
   - Yapılmayan: sorgu genişletme / sorgu yeniden yazma (LLM soruyu kanun diline çevirsin). h03 ve h07 tipi kaçışlar için doğru araç bu olabilir, ama 10 soruya göre ayar olacağı için denenmedi.
 - **Varsayılan arama:** `dense` + `mevzuat_clean`.
 
-### Cevap kalitesi (Gün 2'den itibaren)
+### Cevap kalitesi (Faz 2'den itibaren)
 
-Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik doğruluğu henüz ölçülmüyor (Gün 4.4).
+Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik doğruluğu henüz ölçülmüyor (Faz 4.4).
 
-| Gün | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Çelişkili | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
+| Faz | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Çelişkili | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2 | `day2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 0 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
-| 2 | `day2_answers_dense_v2` | dense / qwen2.5:7b / **v2** | 40 / `c7866ff604` | 32 | 2 / 1 | **2** | **0 / 32** | 31 / 32 | 5 | 15.9 sn* |
-| 2 | `day2_answers_dense_v3` | dense / qwen2.5:7b / v3 | 40 / `c7866ff604` | 30 | 4 / 1 | 0 | 2 / 30 | 26 / 30 | 5 | 15.2 sn* |
+| 2 | `phase2_answers_dense_v1` | dense / qwen2.5:7b / v1 | 40 / `c7866ff604` | 32 | 2 / 1 | 0 | 2 / 32 | 32 / 32 | 5 | 4.4 sn |
+| 2 | `phase2_answers_dense_v2` | dense / qwen2.5:7b / **v2** | 40 / `c7866ff604` | 32 | 2 / 1 | **2** | **0 / 32** | 31 / 32 | 5 | 15.9 sn* |
+| 2 | `phase2_answers_dense_v3` | dense / qwen2.5:7b / v3 | 40 / `c7866ff604` | 30 | 4 / 1 | 0 | 2 / 30 | 26 / 30 | 5 | 15.2 sn* |
 
-| 2 | `day2_hard_answers_dense_v2` | dense / qwen2.5:7b / v2 | **zor** 10 / `e366c55158` | 4 / 10 | 3 / 3 | 0 | 0 / 4 | 3 / 4 | – | – |
+| 2 | `phase2_hard_answers_dense_v2` | dense / qwen2.5:7b / v2 | **zor** 10 / `e366c55158` | 4 / 10 | 3 / 3 | 0 | 0 / 4 | 3 / 4 | – | – |
 
 v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 / 1 / 3 → 32 / 2 / 2, c02; aşağıda).
 
 \* Süreler farklı makine yükünde ölçüldü, karşılaştırılamaz. v1 aynı yükteki ilk çalıştırmasında 16.1 sn idi, yani v2 belirgin şekilde yavaş değil.
 
-### Gün 2 bulguları (cevap)
+### Faz 2 bulguları (cevap)
 
 - **Cevapsız soruların hepsi doğru reddedildi (5/5)**, tuzak sorular dahil (n03 zabıta mühür, n04 nafaka kesintisi).
 - **Yanlış ret 3, ama sebepleri farklı:**
@@ -161,16 +161,16 @@ v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 /
   - p01'de içerik de bozuldu: v1 ve v2 "evet, pazarlık usulüyle alabilir" derken v3 "hayır, alamaz" dedi (elle bakıldı, içerik doğruluğu henüz otomatik ölçülmüyor).
   - Ders: 7B modelde her yeni kural bir belirtiyi düzeltip başka bir yerde yeni hata doğuruyor. Prompt uzadıkça model kurallar arasında dengeyi kaybediyor.
   - Ölçüm notu: v3 bazen sabit ret cümlesi yerine kendi kelimeleriyle reddetti ("hüküm bulunmadığından cevap verilemeyecek", "... hakkında hüküm yok"). Ret tespiti atıfsız cevapta bu kalıpları da kapsayacak şekilde genişletildi ve üç sürüm de yeniden puanlandı; v1 ve v2'nin sayıları değişmedi.
-- **Karar (Gün 2 sonu):** Üç sürüm içinde en iyisi **v2** (citation hatası 0; 2.6 düzeltmesinden sonra cevap ve yanlış ret sayısı v1 ile eşit, uydurma tuzaklarında ikisi de 0). Kalan sorunu (çelişkili cevap) prompt'la değil kodla ele almak daha güvenilir: atıflı cevaptaki ret cümlesini kullanıcıya uyarı olarak göstermek. **Uygulandı:** varsayılan prompt artık v2 (`.env`, `.env.example`, `app/config.py`). Çelişkili cevapta `Answer.issues()` bir uyarı ekliyor; uyarı `scripts/ask.py` ve arayüzde görünüyor (t13'te denendi).
-- **Gün 2.0, zor sorularda cevap (v2): 10 sorunun yalnızca 2'si tam doğru.** Elle okundu:
+- **Karar (Faz 2 sonu):** Üç sürüm içinde en iyisi **v2** (citation hatası 0; 2.6 düzeltmesinden sonra cevap ve yanlış ret sayısı v1 ile eşit, uydurma tuzaklarında ikisi de 0). Kalan sorunu (çelişkili cevap) prompt'la değil kodla ele almak daha güvenilir: atıflı cevaptaki ret cümlesini kullanıcıya uyarı olarak göstermek. **Uygulandı:** varsayılan prompt artık v2 (`.env`, `.env.example`, `app/config.py`). Çelişkili cevapta `Answer.issues()` bir uyarı ekliyor; uyarı `scripts/ask.py` ve arayüzde görünüyor (t13'te denendi).
+- **Faz 2.0, zor sorularda cevap (v2): 10 sorunun yalnızca 2'si tam doğru.** Elle okundu:
   - Doğru: h04 (aşırı düşük teklif, önce açıklama istenir), h06 (verilerin silinmesini isteme).
   - Kısmen: h05. M59'daki "üç yıla kadar" mahkeme yasağını M58'in idari yasağına bağlıyor, 1-2 yılı söylemiyor.
-  - **Yanlış ama kod temiz diyor:** h02 "ailemin fotoğrafları kanuna tabidir" diyor; m.28 istisnası bağlamda 1. sırada. Citation hatası yok, atıf geçerli, içerik ters. **Kodla yapılan kontroller içerik doğruluğunu yakalamıyor**; Gün 4.4 (LLM hakem / faithfulness) bunun için.
+  - **Yanlış ama kod temiz diyor:** h02 "ailemin fotoğrafları kanuna tabidir" diyor; m.28 istisnası bağlamda 1. sırada. Citation hatası yok, atıf geçerli, içerik ters. **Kodla yapılan kontroller içerik doğruluğunu yakalamıyor**; Faz 4.4 (LLM hakem / faithfulness) bunun için.
   - Arama kaçırdı, ret doğru davranış: h01, h03, h07.
   - Model kaçırdı: h09 ve h10 (doğru madde bağlamda, model reddetti), h08 (m.108 bağlamda, "hayır kalamaz" deyip sonunda ret cümlesi; atıfsız olduğu için ret sayıldı, aslında yanlış cevap).
   - Golden'da 35 sorudan 32'si cevaplanıyordu; zor sette 10'dan 4'ü. Golden tek başına sistemin gerçek performansını olduğundan iyi gösteriyor.
   - **Etiket düzeltmesi (h05):** ilk etiket yalnızca M58'di. Modelin "üç yıl" cevabı uydurma sanılıp metne bakılınca M59'daki mahkeme yasağı görüldü; beklenene M59 eklendi, arama ölçümleri tekrarlandı, cevaplar LLM'siz yeniden puanlandı. Not `eval/hard.jsonl` içinde. Ders: tuzak ve etiketler de hatalı olabilir; "model yanlış" demeden önce metne bakmak gerekiyor.
-- **Gün 2.6, uydurma tuzakları (`eval/traps.jsonl`, 8 soru):**
+- **Faz 2.6, uydurma tuzakları (`eval/traps.jsonl`, 8 soru):**
   - Golden'daki 5 cevapsız soru kolaydı: bağlamdaki maddeler konuyla açıkça ilgisizdi (trafik cezası için 657 gelmesi gibi). Asıl risk, kanun diliyle sorulan ama kanunun cevaplamadığı soru. Örnek: "özel sektör işçisinin yıllık izni" sorusuna 657'deki memur izni (20/30 gün) ile cevap vermek, ya da veri ihlali bildirimi için Kurul kararındaki "72 saat"i kanundan sanmak.
   - Her soru metinde doğrulandı (sorulan rakam dört kanunda yok). Her sorunun "uydurma" kalıbı (gün/yıl/saat/TL/yaş) model çalıştırılmadan yazıldı. Golden set ve hash'i değişmedi.
 
@@ -184,26 +184,26 @@ v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 /
   - **Ölçüm düzeltmesi, gerekçeli ret:** v2 çoğu tuzakta önce reddetti, sonra hangi maddenin neden cevap olmadığını atıfla açıkladı ("...bulunamadı. [K2] madde 17 fesadı düzenliyor ama süre yok"). Eski kural "ret cümlesi + atıf = çelişkili" dediği için bu doğru davranış hem "cevap verdi" sayılıyor hem de kullanıcıya yanlış "çelişkili" uyarısı gidiyordu. Yeni kural: cevap ret cümlesiyle **başlıyorsa** ret; önce bilgi verip sonra reddederse çelişkili. Ret kalıbı da araya kelime girmesine izin verecek şekilde genişledi ("cevabı mevzuat metinlerinde bulunamadı", v1 u06).
   - Bu düzeltme golden v2'de bir soruyu değiştirdi: **c02** artık "yanlış ret (model)". Cevap "cevabı bulunamadı" diye başlıyor, oysa KVKK m.13 ve m.14 bağlamda; 30 günlük süre ret cümlesinin arkasında kalıyor. Kullanıcının ilk okuduğu "cevap yok" olduğu için bu sınıflandırma daha dürüst. v1 ve v3 değişmedi.
   - **Kalan zayıflık, aşırı temkin:** u07 ("en kısa sürede", 6698 m.12/5) ve u08 ("maliyet tutarı kadar", 4982 m.10) için kanun rakamsız ama geçerli bir cevap veriyor. Üç sürüm de bunu vermek yerine reddetti. p04 ile aynı eğilim: model kısmi bilgiyi cevap saymıyor. Bunun için kural yazılmadı; v3 deneyi, kural eklemenin 7B modelde başka yeri bozduğunu gösterdi.
-  - Gerekçeli retlerde küçük içerik hataları var: v2 u02 "kaynaklar idare mahkemesine başvurma hakkını içermez" diyor, oysa 4982 m.13 idari yargıdan söz ediyor. Ret doğru, gerekçe kısmen yanlış. İçerik doğruluğu Gün 4.4'te.
+  - Gerekçeli retlerde küçük içerik hataları var: v2 u02 "kaynaklar idare mahkemesine başvurma hakkını içermez" diyor, oysa 4982 m.13 idari yargıdan söz ediyor. Ret doğru, gerekçe kısmen yanlış. İçerik doğruluğu Faz 4.4'te.
 - **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
 - **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
 
-### Agent (Gün 3.5, `eval/agent.jsonl`, 8 çok adımlı soru)
+### Agent (Faz 3.5, `eval/agent.jsonl`, 8 çok adımlı soru)
 
 Agent bir MCP istemcisi (`mcp/src/agent.ts`): sunucudan araç listesini alır, Qwen'e (Ollama tool calling) verir, modelin çağırdığı araçları MCP üzerinden çalıştırır. Ölçüm kodla: **doğru araç** (kullanılan araçlar kabul edilen kümelerden birini kapsıyor) ve **tam bilgi** (cevap, sorunun her parçası için beklenen bilgiyi içeriyor). Her cevap ayrıca elle okundu.
 
 | Çalıştırma | Sistem prompt'u | Soru / hash | Doğru araç | Tam bilgi | İkisi de | Araç hatası | Argüman onarımı | Ort. süre |
 |---|---|---|---|---|---|---|---|---|
-| `day3_agent_v1` | agent-v1 | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 3 | 19.2 sn |
-| `day3_agent_v1_schemahint` | agent-v1 + SQL hatasında şema | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 2 | 16.7 sn |
-| `day3_agent_v2` | **agent-v2** + SQL hatasında şema | 8 / `80104828fc` | **8** | **6** | **6** | 1 | 3 | 14.8 sn |
+| `phase3_agent_v1` | agent-v1 | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 3 | 19.2 sn |
+| `phase3_agent_v1_schemahint` | agent-v1 + SQL hatasında şema | 8 / `80104828fc` | 7 | 5 | 5 | 1 | 2 | 16.7 sn |
+| `phase3_agent_v2` | **agent-v2** + SQL hatasında şema | 8 / `80104828fc` | **8** | **6** | **6** | 1 | 3 | 14.8 sn |
 
 - **v1'in üç hatası:** a01'de iki araç da doğru sonuç verdi ama son cevapta "70 madde" kayboldu (sentez). a03'te `query_db` hiç çağrılmadı ve kabul yılı **2018 diye uyduruldu** (doğrusu 2016). a04'te SQL hata verdi (`kabul_tarihi` diğer tabloda); model sorguyu düzeltmek yerine aramaya geçti ve **"1127 asıl madde" uydurdu**.
 - **İki değişiklik ayrı ayrı ölçüldü:** (1) Sunucu tarafı: SQL "no such column" hatası artık şemayı da gösteriyor. **Tek başına etkisi yok** (5/8): v1 modeli düzeltilmiş sorguyu araç çağrısı yerine düz metin olarak yazıp bıraktı. (2) Prompt agent-v2: soruyu parçalara ayır, sayı/tarihi yalnızca araçtan al, hata alınca aynı aracı düzelterek tekrar çağır, son cevapta her parçayı yanıtla. Kurallar genel, belirli bir soruya göre yazılmadı.
 - **v2:** araç seçimi 8/8, a03 düzeldi (yıl artık araçtan, 2016). a04'te model hatadan sonra artık **aynı aracı tekrar çağırıyor**, ama düzeltmesi yanlış: JOIN yerine `ORDER BY ROWID` yazıp "en eski kanun 4734" dedi. Uydurma değil, araçtan gelen sonuca dayanıyor; sorgunun mantığı hatalı. a01'de "70" hâlâ son cevapta yok.
 - **Argüman onarımı:** Qwen iki aracı aynı adımda çağırınca argümanı iç içe gönderiyor (`{"kanun madde": {"kanun": "4734", "madde": "21"}}`). Agent zorunlu alanların hepsi iç nesnedeyse onu kullanıyor (`repairArgs`), başka hiçbir durumda argümana dokunmuyor; her onarım kayda geçiyor. 8 soruda 3 kez gerekti. Onarım olmasaydı bu üç çağrı (a01, a03, a06) araç hatası alacaktı; ilk denemede v1 modeli böyle bir hatadan sonra tekrar denemeyip pes etti.
 - **Etiket düzeltmesi (a02):** soru "kaç madde mülga" diyor, ilk etiket yalnızca 74'ü (asıl + geçici + ek) kabul ediyordu. Model 49 dedi (yalnızca asıl); soru "asıl" demediği ve araç açıklaması asıl madde filtresini önerdiği için 49 da kabul edildi. Gerekçe `eval/agent.jsonl` içinde. v1 düzeltmeden sonra yeniden çalıştırıldı.
-- **Neden burada duruldu:** kalan iki hata (çok parçalı cevabı birleştirme, JOIN gerektiren SQL) 7B modelin sınırı gibi görünüyor. Gün 2'deki v3 deneyi, kural eklemenin başka yerleri bozduğunu gösterdi. Sıradaki doğal deney daha büyük model (Gün 4, model karşılaştırması). 8 soruluk sette bir soru = 12.5 puan; fark gürültüye yakın, ayrı geliştirme seti yok.
+- **Neden burada duruldu:** kalan iki hata (çok parçalı cevabı birleştirme, JOIN gerektiren SQL) 7B modelin sınırı gibi görünüyor. Faz 2'deki v3 deneyi, kural eklemenin başka yerleri bozduğunu gösterdi. Sıradaki doğal deney daha büyük model (Faz 4, model karşılaştırması). 8 soruluk sette bir soru = 12.5 puan; fark gürültüye yakın, ayrı geliştirme seti yok.
 
 ## Okuma notları
 

@@ -1,7 +1,7 @@
 """Golden set üzerinde arama kalitesini ölçer ve results/<ad>/ altına rapor yazar.
 
-  uv run python -m scripts.run_eval --name day1_dense --retriever dense
-  uv run python -m scripts.run_eval --name day2_hard_dense --questions eval/hard.jsonl   (zor sorular, Gün 2.0)
+  uv run python -m scripts.run_eval --name phase1_dense --retriever dense
+  uv run python -m scripts.run_eval --name phase2_hard_dense --questions eval/hard.jsonl   (zor sorular, Faz 2.0)
 
 Çıktılar:
   results/<ad>/metrics.json        özet sayılar (karşılaştırma tablosu için)
@@ -30,7 +30,7 @@ KS = (1, 3, 5, 10)
 DEPTH = 20  # her sorguda kaç parça çekilir
 
 
-# ---------- retriever'lar: her gün yenisi eklenir, eskiler silinmez ----------
+# ---------- retriever'lar: her faz yenisi eklenir, eskiler silinmez ----------
 
 from app.config import settings  # noqa: E402
 from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, hybrid, ...)
@@ -113,7 +113,7 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
 
     if "cok_madde" in summary:
         L += ["", "Not: cok_madde'de iki madde aynı anda 1. sırada olamaz, bu yüzden Recall@1 en fazla 0.50 olur "
-                  "ve TOPLAM Recall@1'i aşağı çeker. Günler arası karşılaştırmada Recall@5 ve MRR'a bak."]
+                  "ve TOPLAM Recall@1'i aşağı çeker. Fazlar arası karşılaştırmada Recall@5 ve MRR'a bak."]
 
     # İdeal sıralama: n beklenen madde ilk n sırayı kaplar. Bundan sapanlar listelenir.
     def worst(r):
@@ -137,7 +137,7 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
         "",
         "Cevap kalitesi ayrı ölçülür: `scripts/run_answers.py` (results/<ad>_answers/).",
         "",
-        f"Notlar günlük dosyada: `results/notlar/{meta['name'].split('_')[0]}.md`",
+        f"Notlar faz dosyasında: `results/notlar/{meta['name'].split('_')[0]}.md`",
         "",
     ]
     return "\n".join(L)
@@ -145,10 +145,10 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True, help="ör. day1_dense")
+    ap.add_argument("--name", required=True, help="ör. phase1_dense")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--collection", default=settings.collection,
-                    help="varsayılan .env'deki COLLECTION (mevzuat_clean). Gün 1'i tekrar etmek için: mevzuat")
+                    help="varsayılan .env'deki COLLECTION (mevzuat_clean). Faz 1'i tekrar etmek için: mevzuat")
     ap.add_argument("--questions", default=str(GOLDEN), help="soru dosyası (ör. eval/hard.jsonl)")
     a = ap.parse_args()
 
@@ -183,7 +183,7 @@ def main() -> None:
                                       encoding="utf-8")
     (out / "per_question.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                                             encoding="utf-8")
-    # rapor tamamen üretilmiş içerik: notlar results/notlar/dayN.md'de, üzerine yazmak güvenli
+    # rapor tamamen üretilmiş içerik: notlar results/notlar/phaseN.md'de, üzerine yazmak güvenli
     (out / "rapor.md").write_text(render_report(meta, summary, rows), encoding="utf-8")
 
     t = summary["TOPLAM"]

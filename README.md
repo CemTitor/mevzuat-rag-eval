@@ -1,14 +1,20 @@
-# mevzuat-rag-eval
+# turkish-legal-rag-eval
 
-Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla ölçen eval altyapısı**. Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
+**Türk mevzuatı üzerinde hibrit aramalı, kaynak gösteren RAG asistanı ve onu ölçen eval altyapısı.**
 
-> **Durum:** 5 günlük planın ilk 3 günü bitti, sırada 4. gün (cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı). ✅ hazır, 🔄 planlı. Her gün sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+- **RAG:** 4 kanun (KVKK, 657, 4734, 4982), madde bazlı parçalama, dense (bge-m3) + BM25 + RRF hibrit arama, cross-encoder reranker, her iddiaya `[K1]` atıfı ve kodla citation doğrulama, kanıt yoksa "bilmiyorum".
+- **Eval:** 100 soruluk dış kaynaklı golden set, kategori ve köken bazlı Recall@k / MRR, yöntem karşılaştırma tabloları, cevap ve ret ölçümü, "işe yaramayanlar" kaydı.
+- **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
-| Özellik | Durum | Gün |
+Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
+
+> **Durum:** 5 fazlı planın ilk 3 fazı bitti, sırada Faz 4 (cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı). ✅ hazır, 🔄 planlı. Her faz sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+
+| Özellik | Durum | Faz |
 |---|---|---|
 | Madde bazlı chunking, bge-m3 + Qdrant ingestion, dense arama | ✅ | 1 |
-| Golden set, eval runner, kategori ve köken bazlı rapor (Gün 4'te 100 soruluk internet kaynaklı sete geçildi) | ✅ | 1, 4 |
-| Streamlit arayüzü (arama, eval, karşılaştırma; Gün 3'te agent sekmesi) | ✅ | 1, 3 |
+| Golden set, eval runner, kategori ve köken bazlı rapor (Faz 4'te 100 soruluk internet kaynaklı sete geçildi) | ✅ | 1, 4 |
+| Streamlit arayüzü (arama, eval, karşılaştırma; Faz 3'te agent sekmesi) | ✅ | 1, 3 |
 | Dipnot temizliği, BM25 + RRF hibrit arama, reranker (hepsi ölçüldü) | ✅ | 2 |
 | Kaynak gösteren cevap üretimi, citation doğrulama, "bilmiyorum" davranışı | ✅ | 2 |
 | Prompt sürümleme (v1 → v2 → v3) ve karşılaştırma | ✅ | 2 |
@@ -47,9 +53,9 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 
 ## Sonuçlar
 
-Her gün aynı soru setiyle ölçülür. Gün 1-3 tabloları ilk 40 soruluk setle (`golden_v1`), Gün 4'ten itibaren 100 soruluk setle. Satırlar yalnızca aynı soru setiyle (aynı hash) karşılaştırılır.
+Her faz aynı soru setiyle ölçülür. Faz 1-3 tabloları ilk 40 soruluk setle (`golden_v1`), Faz 4'ten itibaren 100 soruluk setle. Satırlar yalnızca aynı soru setiyle (aynı hash) karşılaştırılır.
 
-### Gün 1: dense arama (`bge-m3`), 35 cevaplanabilir soru ✅
+### Faz 1: dense arama (`bge-m3`), 35 cevaplanabilir soru ✅
 
 | Kategori | n | Recall@1 | Recall@5 | MRR |
 |---|---|---|---|---|
@@ -59,9 +65,9 @@ Her gün aynı soru setiyle ölçülür. Gün 1-3 tabloları ilk 40 soruluk setl
 | cok_madde | 5 | 0.50 | 1.00 | 1.00 |
 | **Toplam** | 35 | 0.81 | 0.97 | 0.93 |
 
-LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5. Tek gerçek kayıp `k07` ("Kurul kaç üyeden oluşur?"): doğru madde 10. sırada, yani ilk 5'in dışında. Dense arama kesin ifadelerde zayıf kalıyor. Ayrıntılı analiz: [results/day1_dense/rapor.md](results/day1_dense/rapor.md).
+LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5. Tek gerçek kayıp `k07` ("Kurul kaç üyeden oluşur?"): doğru madde 10. sırada, yani ilk 5'in dışında. Dense arama kesin ifadelerde zayıf kalıyor. Ayrıntılı analiz: [results/phase1_dense/rapor.md](results/phase1_dense/rapor.md).
 
-### Gün 2: arama yöntemleri, cevap üretimi, zor sorular ✅
+### Faz 2: arama yöntemleri, cevap üretimi, zor sorular ✅
 
 | Ölçüm | Sonuç |
 |---|---|
@@ -73,21 +79,21 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 | Cevap (zor sorular, v2) | 10 sorudan 2'si tam doğru, 1 kısmen; 3'ünde arama kaçırdı |
 
 - **Golden skorları iyimser çıktı.** Gerçek kullanıcı dili (senaryo, günlük kelimeler) R@5'i 0.97'den 0.70'e indiriyor.
-- **Kodla yapılan kontroller (citation, ret) içerik hatasını yakalamıyor:** zor sette yanlış bir cevap tüm kontrollerden temiz geçti. İçerik doğruluğu Gün 4'te ölçülecek.
+- **Kodla yapılan kontroller (citation, ret) içerik hatasını yakalamıyor:** zor sette yanlış bir cevap tüm kontrollerden temiz geçti. İçerik doğruluğu Faz 4'te ölçülecek.
 - Prompt v2 varsayılan; v3 denendi ve geri gitti (kural eklemek 7B modelde başka yeri bozdu).
 
 Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
-### Gün 3: MCP, agent, SQL ✅
+### Faz 3: MCP, agent, SQL ✅
 
 | Ölçüm | Sonuç |
 |---|---|
 | Agent (8 çok adımlı soru, agent-v2) | doğru araç **8/8**, tam bilgi 6/8 (agent-v1: 7/8, 5/8) |
 | SQL guardrail | 29 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
 
-- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'teki model karşılaştırmasında (4.5) tekrar bakılacak.
+- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Faz 4'teki model karşılaştırmasında (4.5) tekrar bakılacak.
 
-### Gün 4: yeni golden set (100 soru) ✅
+### Faz 4: yeni golden set (100 soru) ✅
 
 | Ölçüm | Sonuç |
 |---|---|
@@ -101,7 +107,7 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Gün 4 | Cevap kalitesi, parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
+| Faz 4 | Cevap kalitesi, parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
 
 ## Mimari
 
@@ -153,9 +159,9 @@ Mevzuat PDF'leri repoda yok. Şu dosyaları `data/raw/` altına koy (kanunlar ka
 ```bash
 uv run python -m scripts.ingest                          # parçala, embed et, Qdrant'a yaz
 uv run python -m scripts.search "Açık ihale usulü nedir?" -k 5
-uv run python -m scripts.run_eval --name day1_dense --retriever dense
+uv run python -m scripts.run_eval --name phase1_dense --retriever dense
 uv run python -m scripts.ask "Bilgi edinme başvurusu kaç gün içinde cevaplanır?"
-uv run python -m scripts.run_answers --name day2_answers_dense_v2 --prompt v2
+uv run python -m scripts.run_answers --name phase2_answers_dense_v2 --prompt v2
 uv run --group ui streamlit run ui/app.py                # arayüz
 uv run uvicorn app.api:app --port 8000                   # HTTP API, belgeler: /docs
 uv run pytest
@@ -195,7 +201,7 @@ npm run smoke                               # stdio üzerinden araçları listel
 npm run inspector                           # MCP Inspector (web arayüzü)
 npm run inspector:cli                       # aynısı komut satırında: tools/list
 npm run agent -- "4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?"   # agent (Ollama da çalışmalı)
-npm run agent:eval -- --name day3_agent_v2       # 8 çok adımlı soru, results/ altına rapor
+npm run agent:eval -- --name phase3_agent_v2       # 8 çok adımlı soru, results/ altına rapor
 npm test && npm run typecheck
 ```
 
@@ -233,7 +239,7 @@ Claude Desktop gibi bir istemciye eklemek için:
 | `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), salt-okunur SQL (`db`), HTTP API (`api`) |
 | `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `build_db`, `review_eval`, `difficulty` |
 | `eval/` | `golden.jsonl` (100 soru, internet kaynaklı), `golden_v1.jsonl` (ilk 40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu) ve hazırlama kuralları |
-| `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
+| `results/` | Her çalıştırmanın raporu ve fazlar arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü (agent, soru sor, arama, eval, karşılaştırma, soru seti; her sekme hangi parçayı kullandığını gösterir) |
 | `mcp/` | TypeScript MCP sunucusu (`search_mevzuat`, `get_madde`, `query_db`), agent, agent eval'leri, testler (14), Inspector betikleri |

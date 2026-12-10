@@ -2,7 +2,7 @@
 
 ## Golden set (`golden.jsonl`, 100 soru)
 
-Gün 4'ten itibaren ana set. Sorular internetteki hazır soru-cevap kaynaklarından seçildi; kanun metninden cevaplanabilenler alındı, cevaplar ve beklenen maddeler kanun metnine göre kontrol edildi.
+Faz 4'ten itibaren ana set. Sorular internetteki hazır soru-cevap kaynaklarından seçildi; kanun metninden cevaplanabilenler alındı, cevaplar ve beklenen maddeler kanun metnine göre kontrol edildi.
 
 | Köken (`origin`) | Soru | Kaynak |
 |---|---|---|
@@ -15,7 +15,7 @@ Her satırda ek olarak `source_url` ve `source_ref` (kaynaktaki soru numarası) 
 
 ## Eski golden set (`golden_v1.jsonl`, 40 soru)
 
-Gün 1-3 sonuçları bu setle (hash `c7866ff604`) ölçüldü. Aşağıdaki kurallar bu set için yazıldı.
+Faz 1-3 sonuçları bu setle (hash `c7866ff604`) ölçüldü. Aşağıdaki kurallar bu set için yazıldı.
 
 `golden_v1.jsonl` **elle** yazıldı. Her satır bir JSON. LLM ile üretme: eval'in kalitesi verinin kalitesiyle sınırlı.
 
@@ -38,7 +38,7 @@ Hedef dağılım (≈40 soru):
 
 ## Zor sorular (`hard.jsonl`)
 
-Golden setten ayrı, 10 soru (`category: zor`, Gün 2.0). Amaç golden skorlarının iyimser olup olmadığını ölçmek. Kurallar:
+Golden setten ayrı, 10 soru (`category: zor`, Faz 2.0). Amaç golden skorlarının iyimser olup olmadığını ölçmek. Kurallar:
 
 - Günlük dil ya da senaryo; kanunun terimi soruda geçmez ("kayınpeder" ↔ "eşinin babası", "maaş almadan evde kalmak" ↔ "aylıksız izin").
 - Golden'da sorulmamış maddeler (h09 hariç: m.104'ün başka fıkrası).
@@ -47,7 +47,7 @@ Golden setten ayrı, 10 soru (`category: zor`, Gün 2.0). Amaç golden skorları
 
 ## Agent soruları (`agent.jsonl`)
 
-8 çok adımlı soru (Gün 3.5): SQL + madde metni ("4734'te kaç madde var ve 21. madde ne diyor?"), yalnızca SQL, yalnızca arama. Alanlar:
+8 çok adımlı soru (Faz 3.5): SQL + madde metni ("4734'te kaç madde var ve 21. madde ne diyor?"), yalnızca SQL, yalnızca arama. Alanlar:
 
 - `tools_any_of`: kabul edilen araç kümeleri; kullanılan araçlar bunlardan birini kapsamalı.
 - `facts`: cevapta bulunması gereken bilgiler (regex, büyük/küçük harf duyarsız). Sorunun her parçası için en az bir tane.

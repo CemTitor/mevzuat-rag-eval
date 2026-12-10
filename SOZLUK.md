@@ -14,9 +14,9 @@ Bu dosya projede geçen kavramları ve kullanılan komut/dosyaları açıklar.
 9. [Sıra (rank), top-k ve neden farklı maddeler gelir](#9-sıra-rank-top-k-ve-neden-farklı-maddeler-gelir)
 10. [Eval seti: soru türleri, sızıntı, ilk ölçüm](#10-eval-seti-soru-türleri-sızıntı-ilk-ölçüm)
 11. [Kod notları: Türkçe büyük/küçük harf, review betiği, search betiği](#11-kod-notları)
-12. [Gün 2 kavramları: dipnot temizliği, hibrit neden kaybetti](#12-gün-2-kavramları-dipnot-temizliği-hibrit-neden-kaybetti)
+12. [Faz 2 kavramları: dipnot temizliği, hibrit neden kaybetti](#12-faz-2-kavramları-dipnot-temizliği-hibrit-neden-kaybetti)
 13. [BASWE projeleriyle karşılaştırma ve teknoloji sözlüğü](#13-baswe-projeleriyle-karşılaştırma-ve-teknoloji-sözlüğü)
-14. [Gün 2 sonu: cevap ölçümü, ret türleri, zor set, API](#14-gün-2-sonu-cevap-ölçümü-ret-türleri-zor-set-api)
+14. [Faz 2 sonu: cevap ölçümü, ret türleri, zor set, API](#14-faz-2-sonu-cevap-ölçümü-ret-türleri-zor-set-api)
 
 ---
 
@@ -278,7 +278,7 @@ Qdrant'a **upsert** ile yazılır: "Bu ID varsa üzerine yaz, yoksa ekle." Inges
 
 ## 8. Arama ile cevap farkı ve dipnot bulgusu
 
-1. gün sonunda sadece **arama** (RAG'deki R) çalışıyordu. LLM'in cevap yazdığı kısım 2. günün işi.
+Faz 1 sonunda sadece **arama** (RAG'deki R) çalışıyordu. LLM'in cevap yazdığı kısım Faz 2'nin işi.
 
 657 Madde 102 parçası incelendiğinde **cevap parçanın içinde**: *"...hizmeti 1 yıldan on yıla kadar olanlar için yirmi gün, on yıldan fazla olanlar için 30 gündür."*
 
@@ -317,7 +317,7 @@ Doğru cevap 6698 M21'de ("Kurul dokuz üyeden oluşur") ama skoru 0.567 ile **1
 
 **Neden?** Embedding "Kurul" ve "üye" kelimelerinin **genel konusunu** yakalıyor ama "sayı tam olarak nerede yazıyor?" ayrımını yapamıyor. 6698'de Kurul/Kurum geçen onlarca madde var. M21 uzun ve tek cümlelik cevap onun içinde seyreliyor.
 
-**Çare (denenecek, garanti yok):** BM25 "üyeden oluşur" ifadesini kelime kelime yakalayabilir. Reranker soruyla parçayı birlikte okuyup M21'i yukarı çekebilir. Sonuç 2. günde ölçülür.
+**Çare (denenecek, garanti yok):** BM25 "üyeden oluşur" ifadesini kelime kelime yakalayabilir. Reranker soruyla parçayı birlikte okuyup M21'i yukarı çekebilir. Sonuç Faz 2'de ölçülür.
 
 ---
 
@@ -325,7 +325,7 @@ Doğru cevap 6698 M21'de ("Kurul dokuz üyeden oluşur") ama skoru 0.567 ile **1
 
 ### Dosyalar
 - `eval/draft.jsonl`: LLM'in yazdığı **taslak** sorular (23 adet). Onaylanınca `status: approved` olur.
-- `eval/golden.jsonl`: Ölçümde kullanılan set (Gün 4'ten itibaren 100 soruluk internet kaynaklı set; ilk 40 soru `eval/golden_v1.jsonl`). Her satır: `id, category, question, expected (kaynak + madde), answer_hint, origin, status`.
+- `eval/golden.jsonl`: Ölçümde kullanılan set (Faz 4'ten itibaren 100 soruluk internet kaynaklı set; ilk 40 soru `eval/golden_v1.jsonl`). Her satır: `id, category, question, expected (kaynak + madde), answer_hint, origin, status`.
 - `eval/README.md`: Format ve hedef dağılım.
 
 ### Hedef dağılım (40 soru)
@@ -342,7 +342,7 @@ Doğru cevap 6698 M21'de ("Kurul dokuz üyeden oluşur") ama skoru 0.567 ile **1
 ### Sızıntı (leakage) ve neden elle yazmak
 LLM maddeyi okuyup soruyu yazarken **maddenin kelimelerini aynen kullanır**. Arama da kelime benzerliğine baktığı için kolay bulur. Sonuç: ölçüm gerçeğinden iyi görünür. Bu yüzden `llm_draft_reviewed` ve `human` kökenli sorular **ayrı raporlanır**, ikisi arasındaki fark "sızıntı payını" gösterir.
 
-### Gün 1 ilk ölçüm (sadece dense arama, LLM taslak sorularda)
+### Faz 1 ilk ölçüm (sadece dense arama, LLM taslak sorularda)
 | Kategori | Recall@1 | Recall@5 |
 |---|---|---|
 | tek_madde | 0.93 | 1.00 |
@@ -374,12 +374,12 @@ Hızlı deneme aracı: `uv run python -m scripts.search "soru" -k 5`. Çıktı s
 
 ---
 
-## 12. Gün 2 kavramları: dipnot temizliği, hibrit neden kaybetti
+## 12. Faz 2 kavramları: dipnot temizliği, hibrit neden kaybetti
 
 ### Dipnot temizliği
 PDF'lerde sayfa altı dipnotları ("162 2/7/2018 tarihli ve 703 sayılı KHK ile ... değiştirilmiştir.") pypdf ile madde metninin arasına karışıyordu. `strip_footnotes` bunları **başlangıç** (satır başı: numara + tarih + "tarihli") ve **bitiş** (-mıştır./-miştir. ile biten satır) desenleriyle siler. Bitiş 8 satır içinde bulunamazsa blok silinmez (madde metnini yanlışlıkla silmemek için **muhafazakâr** tasarım). Sonuç: 657'nin %16'sı dipnottu, dipnotların ~%97'si yakalandı.
 
-**Neden ayrı koleksiyon (`mevzuat_clean`)?** Eski indeksin üzerine yazsaydık Gün 1 sonucu yeniden üretilemezdi. İki koleksiyon yan yana durunca tek değişkenin (dipnot) etkisi ölçülür. Buna **ablation** (bir parçayı çıkarıp/ekleyip etkisini ölçme) denir.
+**Neden ayrı koleksiyon (`mevzuat_clean`)?** Eski indeksin üzerine yazsaydık Faz 1 sonucu yeniden üretilemezdi. İki koleksiyon yan yana durunca tek değişkenin (dipnot) etkisi ölçülür. Buna **ablation** (bir parçayı çıkarıp/ekleyip etkisini ölçme) denir.
 
 ### Hibrit arama neden kaybetti?
 RRF iki listeye **eşit** ağırlık verir. BM25 dense'ten çok zayıfsa (0.64 ile 0.97), BM25'in yanlış ama üst sıralardaki sonuçları birleştirilmiş listeye girip doğru sonucu aşağı iter. Hibrit genelde iyi sonuç verir, ama **ölçmeden varsayılmamalı**.
@@ -440,7 +440,7 @@ Kaynak: 27 AI project.
 - **OpenAI API (GPT-4o, 4o-mini), Claude API (Sonnet, Haiku, Opus)**: Bulut LLM servisleri. Veri dışarı gittiği için kullanmıyoruz.
 - **Ollama** ✅: Açık modelleri yerelde tek komutla çalıştırır.
 - **vLLM** 🔜 (anlatım): Üretimde GPU üzerinde çok kullanıcıya hizmet veren LLM sunucusu.
-- **Llama 3.1 8B** 🔜: Açık ağırlıklı model. Gün 4'te Qwen ile karşılaştırma (4.5).
+- **Llama 3.1 8B** 🔜: Açık ağırlıklı model. Faz 4'te Qwen ile karşılaştırma (4.5).
 - **LiteLLM**: Farklı LLM sağlayıcılarını tek API arkasında birleştirir.
 - **instructor**: LLM çıktısını Pydantic şemasına uymaya zorlar.
 
@@ -490,7 +490,7 @@ Kaynak: 27 AI project.
 **Altyapı ve gözlemlenebilirlik**
 - **FastAPI** ✅: Python REST API çatısı (`app/api.py`).
 - **Docker, docker-compose** ✅: Konteyner.
-- **Prometheus** ✅ (`/metrics` formatı; toplayıcı sunucu Gün 5): Metrik toplar. **Grafana**: Panoda gösterir.
+- **Prometheus** ✅ (`/metrics` formatı; toplayıcı sunucu Faz 5): Metrik toplar. **Grafana**: Panoda gösterir.
 - **OpenTelemetry**: Her adımı "span" ile izleyen dağıtık izleme.
 - **Celery**: Arka plan görev kuyruğu. **Cron**: Zamanlanmış işler.
 - **Token bucket**: Hız sınırlama algoritması.
@@ -509,7 +509,7 @@ Kaynak: 27 AI project.
 
 ---
 
-## 14. Gün 2 sonu: cevap ölçümü, ret türleri, zor set, API
+## 14. Faz 2 sonu: cevap ölçümü, ret türleri, zor set, API
 
 ### Arama hatası mı, model hatası mı?
 Model "cevap bulunamadı" dediğinde iki ayrı sebep olabilir:
@@ -533,7 +533,7 @@ Golden set'i soruları yazan kişi kanunu bildiği için sorular kanun diline ya
 Değerlendirme verisi de hatalı olabilir. h05'te model "üç yıl" dedi, uydurma sanıldı; metne bakınca M59'da mahkeme yasağı için gerçekten "üç yıla kadar" yazdığı görüldü, etiket eksikti. Kural: "model yanlış" demeden önce kaynağa bak; düzeltmeyi gizleme, kayıt altına al.
 
 ### Kod kontrolü neyi yakalamaz?
-Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir (faithfulness, LLM-as-judge, Gün 4).
+Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir (faithfulness, LLM-as-judge, Faz 4).
 
 ### Sorgu yeniden yazma (query rewriting)
 Aramadan önce LLM'e soruyu kanun diline çevirtmek: "bütün memurlar anlaşıp işe gitmese" → "memurların toplu olarak görevlerine gelmemesi". Zor sette arama kaçışlarının (h03, h07) muhtemel çözümü. Maliyeti: her soruda bir LLM çağrısı daha.
@@ -550,7 +550,7 @@ temperature 0 + sabit seed ile bile Ollama çıktısı küçük farklar göstere
 
 ---
 
-## 15. Gün 3: MCP, agent, SQL aracı
+## 15. Faz 3: MCP, agent, SQL aracı
 
 ### MCP'nin parçaları
 - **Araç (tool):** modelin çağırabildiği bir fonksiyon. Adı, açıklaması ve girdi şeması var. Açıklama modele "bu aracı ne zaman kullan" diye yazılan metindir; `query_db`'nin açıklamasında veritabanı şeması da var, model sütun adlarını oradan öğreniyor.

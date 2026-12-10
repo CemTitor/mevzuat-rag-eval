@@ -2,7 +2,7 @@ id: answer
 version: v2
 created: 2026-12-01
 change_note: >
-  v1'in ölçülen iki hatasına yönelik (results/day2_answers_dense_v1).
+  v1'in ölçülen iki hatasına yönelik (results/phase2_answers_dense_v1).
   (1) Atıf karışıklığı: c01 [11], t12 [11a]; model madde numarasını kaynak numarası sandı.
   v1'deki "Kanun ve madde numarasını belirt" kuralı modeli madde numarası yazmaya itiyordu.
   v2: köşeli parantezde yalnızca 1-5 arası kaynak numarası, madde numarası parantez dışında;

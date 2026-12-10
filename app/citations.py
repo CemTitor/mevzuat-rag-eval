@@ -13,7 +13,7 @@ Yakalanan hatalar:
                    atıf yapıyorsa masum da olabilir).
 
 Bu kontrol "atıf DOĞRU maddeye mi gidiyor"u biçimsel olarak ölçer. "Atıf yapılan madde iddiayı
-gerçekten destekliyor mu" (faithfulness) ayrı bir ölçümdür (Gün 4.4).
+gerçekten destekliyor mu" (faithfulness) ayrı bir ölçümdür (Faz 4.4).
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 // Agent eval'i: eval/agent.jsonl'deki çok adımlı soruları uçtan uca çalıştırır (MCP stdio + Ollama).
-//   npm run agent:eval -- --name day3_agent_v1
+//   npm run agent:eval -- --name phase3_agent_v1
 // Ölçülenler (kodla):
 //   - doğru araç: kullanılan araçlar, kabul edilen araç kümelerinden en az birini kapsıyor mu
 //   - bilgi: cevap, beklenen bilgilerin (regex) hepsini içeriyor mu (sorunun her parçası cevaplandı mı)
@@ -20,7 +20,7 @@ type Q = { id: string; question: string; tools_any_of: string[][]; facts: string
 
 const name = process.argv[process.argv.indexOf("--name") + 1];
 if (!process.argv.includes("--name") || !name) {
-  console.error("Kullanım: npm run agent:eval -- --name day3_agent_v1");
+  console.error("Kullanım: npm run agent:eval -- --name phase3_agent_v1");
   process.exit(2);
 }
 const raw = readFileSync("../eval/agent.jsonl");

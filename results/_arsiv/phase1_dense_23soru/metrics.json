@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "name": "phase1_dense",
+    "date": "2026-11-29",
+    "retriever": "dense",
+    "n_questions": 23,
+    "golden_hash": "5ef30cdef9",
+    "origins": {
+      "llm_draft_reviewed": 23
+    },
+    "n_unanswerable": 0,
+    "seconds": 2.5
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 15,
+      "mrr": 0.967,
+      "recall@1": 0.933,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0
+    },
+    "TOPLAM": {
+      "n": 23,
+      "mrr": 0.917,
+      "recall@1": 0.87,
+      "recall@3": 0.957,
+      "recall@5": 0.957,
+      "recall@10": 1.0
+    },
+    "kelime_kesin": {
+      "n": 8,
+      "mrr": 0.825,
+      "recall@1": 0.75,
+      "recall@3": 0.875,
+      "recall@5": 0.875,
+      "recall@10": 1.0
+    }
+  }
+}

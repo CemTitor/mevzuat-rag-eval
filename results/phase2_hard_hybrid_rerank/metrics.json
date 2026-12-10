@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "name": "phase2_hard_hybrid_rerank",
+    "date": "2026-12-10",
+    "retriever": "hybrid_rerank",
+    "collection": "mevzuat_clean",
+    "questions": "eval/hard.jsonl",
+    "n_questions": 10,
+    "golden_hash": "e366c55158",
+    "origins": {
+      "manual_verified": 10
+    },
+    "n_unanswerable": 0,
+    "seconds": 24.7
+  },
+  "summary": {
+    "zor": {
+      "n": 10,
+      "mrr": 0.558,
+      "recall@1": 0.35,
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
+    },
+    "TOPLAM": {
+      "n": 10,
+      "mrr": 0.558,
+      "recall@1": 0.35,
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
+    }
+  },
+  "by_origin": {
+    "manual_verified": {
+      "n": 10,
+      "mrr": 0.558,
+      "recall@1": 0.35,
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
+    },
+    "TOPLAM": {
+      "n": 10,
+      "mrr": 0.558,
+      "recall@1": 0.35,
+      "recall@3": 0.7,
+      "recall@5": 0.8,
+      "recall@10": 0.8
+    }
+  }
+}

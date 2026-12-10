@@ -3,7 +3,7 @@
 Kullanım:  uv run python -m scripts.ingest            (tümü)
            uv run python -m scripts.ingest --dry-run  (sadece parçala, istatistik göster)
 Varsayılan: dipnotlar silinir, koleksiyon .env'deki COLLECTION (mevzuat_clean).
-Gün 1'i (dipnotlu) yeniden üretmek için:
+Faz 1'i (dipnotlu) yeniden üretmek için:
            uv run python -m scripts.ingest --collection mevzuat --keep-footnotes
 
 Idempotent: chunk id'leri (kaynak|madde|parça) üzerinden deterministik, tekrar
@@ -67,7 +67,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--collection", default=settings.collection)
-    ap.add_argument("--keep-footnotes", action="store_true", help="dipnotları silme (Gün 1 davranışı)")
+    ap.add_argument("--keep-footnotes", action="store_true", help="dipnotları silme (Faz 1 davranışı)")
     args = ap.parse_args()
 
     chunks = build_chunks(strip_notes=not args.keep_footnotes)

@@ -1,4 +1,4 @@
-"""SQL aracı: veritabanı kurulumu ve guardrail (Gün 3.3, 3.4).
+"""SQL aracı: veritabanı kurulumu ve guardrail (Faz 3.3, 3.4).
 
 Saldırı testleri iki gruba ayrılır:
 - metin kontrolünde (1. kat) duranlar: hata mesajı anlaşılır olsun;

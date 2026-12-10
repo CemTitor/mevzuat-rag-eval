@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "name": "phase2_answers_dense_v1",
+    "date": "2026-12-01",
+    "retriever": "dense",
+    "collection": "mevzuat_clean",
+    "prompt": "v1",
+    "model": "qwen2.5:7b-instruct",
+    "n_questions": 40,
+    "golden_hash": "c7866ff604",
+    "subset": null,
+    "seconds": 179.6,
+    "rescored": "2026-12-01"
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 15,
+      "cevap_verdi": 15,
+      "yanlis_ret_model": 0,
+      "yanlis_ret_arama": 0,
+      "celiskili": 0,
+      "citation_hata": 1,
+      "citation_uyari": 1,
+      "beklenene_atif": 15
+    },
+    "TOPLAM": {
+      "n": 35,
+      "cevap_verdi": 32,
+      "yanlis_ret_model": 2,
+      "yanlis_ret_arama": 1,
+      "celiskili": 0,
+      "citation_hata": 2,
+      "citation_uyari": 1,
+      "beklenene_atif": 32
+    },
+    "kelime_kesin": {
+      "n": 8,
+      "cevap_verdi": 7,
+      "yanlis_ret_model": 0,
+      "yanlis_ret_arama": 1,
+      "celiskili": 0,
+      "citation_hata": 0,
+      "citation_uyari": 0,
+      "beklenene_atif": 7
+    },
+    "parafraz": {
+      "n": 7,
+      "cevap_verdi": 5,
+      "yanlis_ret_model": 2,
+      "yanlis_ret_arama": 0,
+      "celiskili": 0,
+      "citation_hata": 0,
+      "citation_uyari": 0,
+      "beklenene_atif": 5
+    },
+    "cok_madde": {
+      "n": 5,
+      "cevap_verdi": 5,
+      "yanlis_ret_model": 0,
+      "yanlis_ret_arama": 0,
+      "celiskili": 0,
+      "citation_hata": 1,
+      "citation_uyari": 0,
+      "beklenene_atif": 5
+    },
+    "cevapsiz": {
+      "n": 5,
+      "dogru_ret": 5
+    },
+    "_sure": {
+      "ort_uretim_sn": 4.4,
+      "max_uretim_sn": 18.16
+    }
+  }
+}

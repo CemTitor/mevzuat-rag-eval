@@ -1,5 +1,5 @@
-"""HTTP API (Gün 2.7): /ask, /search, /madde, /sql, /health, /metrics.
-/madde (Gün 3.1, MCP get_madde) ve /sql (Gün 3.3, MCP query_db, yalnızca SELECT: app/db.py).
+"""HTTP API (Faz 2.7): /ask, /search, /madde, /sql, /health, /metrics.
+/madde (Faz 3.1, MCP get_madde) ve /sql (Faz 3.3, MCP query_db, yalnızca SELECT: app/db.py).
 
 Çalıştırma:  uv run uvicorn app.api:app --port 8000
 Belgeler:    http://localhost:8000/docs (FastAPI'nin otomatik OpenAPI sayfası)

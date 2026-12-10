@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "name": "phase4_g100_hybrid",
+    "date": "2026-12-10",
+    "retriever": "hybrid",
+    "collection": "mevzuat_clean",
+    "questions": "eval/golden.jsonl",
+    "n_questions": 100,
+    "golden_hash": "7159cb6dd5",
+    "origins": {
+      "web_kvkk_100_soru": 50,
+      "web_kvkk_100_soru_birlesik": 3,
+      "web_akdeniz_657_test": 37,
+      "web_memurlar_net_izinler": 10
+    },
+    "n_unanswerable": 0,
+    "seconds": 7.1
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 96,
+      "mrr": 0.763,
+      "recall@1": 0.646,
+      "recall@3": 0.865,
+      "recall@5": 0.896,
+      "recall@10": 0.948
+    },
+    "TOPLAM": {
+      "n": 100,
+      "mrr": 0.767,
+      "recall@1": 0.635,
+      "recall@3": 0.865,
+      "recall@5": 0.895,
+      "recall@10": 0.945
+    },
+    "cok_madde": {
+      "n": 4,
+      "mrr": 0.875,
+      "recall@1": 0.375,
+      "recall@3": 0.875,
+      "recall@5": 0.875,
+      "recall@10": 0.875
+    }
+  },
+  "by_origin": {
+    "web_kvkk_100_soru": {
+      "n": 50,
+      "mrr": 0.682,
+      "recall@1": 0.52,
+      "recall@3": 0.84,
+      "recall@5": 0.86,
+      "recall@10": 0.92
+    },
+    "TOPLAM": {
+      "n": 100,
+      "mrr": 0.767,
+      "recall@1": 0.635,
+      "recall@3": 0.865,
+      "recall@5": 0.895,
+      "recall@10": 0.945
+    },
+    "web_kvkk_100_soru_birlesik": {
+      "n": 3,
+      "mrr": 0.833,
+      "recall@1": 0.333,
+      "recall@3": 0.833,
+      "recall@5": 0.833,
+      "recall@10": 0.833
+    },
+    "web_akdeniz_657_test": {
+      "n": 37,
+      "mrr": 0.839,
+      "recall@1": 0.743,
+      "recall@3": 0.892,
+      "recall@5": 0.946,
+      "recall@10": 1.0
+    },
+    "web_memurlar_net_izinler": {
+      "n": 10,
+      "mrr": 0.906,
+      "recall@1": 0.9,
+      "recall@3": 0.9,
+      "recall@5": 0.9,
+      "recall@10": 0.9
+    }
+  }
+}
