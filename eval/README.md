@@ -1,4 +1,23 @@
-# Altın soru seti (golden set)
+# Soru setleri
+
+## Golden set (`golden.jsonl`, 100 soru)
+
+Gün 4'ten itibaren ana set. Sorular internetteki hazır soru-cevap kaynaklarından seçildi; kanun metninden cevaplanabilenler alındı, cevaplar ve beklenen maddeler kanun metnine göre kontrol edildi.
+
+| Köken (`origin`) | Soru | Kaynak |
+|---|---|---|
+| `web_kvkk_100_soru` | 50 | Kişisel Verileri Koruma Kurumu, *100 Soruda Kişisel Verilerin Korunması Kanunu* |
+| `web_kvkk_100_soru_birlesik` | 3 | Aynı kitapçıktan iki sorunun birleşimi (çok maddeli) |
+| `web_akdeniz_657_test` | 37 | Akdeniz Üniversitesi, 657 sayılı DMK hizmet içi eğitim soruları (çoktan seçmeli, açık soruya çevrildi) |
+| `web_memurlar_net_izinler` | 10 | memurlar.net, "Topluca Memur İzinleri" |
+
+Her satırda ek olarak `source_url` ve `source_ref` (kaynaktaki soru numarası) var. Cevap metinleri kaynaktan kopyalanmadı, kanun metnine göre yeniden yazıldı. Kaynaktaki cevapla güncel kanun farklıysa kanun esas alındı (ör. süt izni: eski testte 2 saat, güncel 104. madde 3 saat). Hepsi cevaplı; ret davranışı `golden_v1` ve `traps.jsonl` ile ölçülür.
+
+## Eski golden set (`golden_v1.jsonl`, 40 soru)
+
+Gün 1-3 sonuçları bu setle (hash `c7866ff604`) ölçüldü. Aşağıdaki kurallar bu set için yazıldı.
+
+`golden_v1.jsonl` **elle** yazıldı. Her satır bir JSON. LLM ile üretme: eval'in kalitesi verinin kalitesiyle sınırlı.
 
 `golden.jsonl` dosyasını **elle** yaz. Her satır bir JSON. LLM ile üretme: eval'in kalitesi verinin kalitesiyle sınırlı.
 

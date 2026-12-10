@@ -81,6 +81,7 @@ Kalan süre kısıtlı. Gün 3-5 öncelik sırasına göre kısaltıldı. Ölç�
 
 | # | İş | Bitti sayılır |
 |---|---|---|
+| 4.0 | ✅ **Yeni golden set (100 soru, internet kaynaklı):** KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, 657 eğitim testi ve memurlar.net izin listesi; eski set `golden_v1.jsonl` | Beş arama yöntemi ve cevap eval'i yeni setle koşuldu (`results/day4_g100_*`) |
 | 4.1 | ✅ **17 ek soru** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru (Gün 1'de yapıldı) |
 | 4.2 | ✅ Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor (Gün 1'de yapıldı; Gün 2-4'te yeni retriever'larla çalıştırılacak) |
 | 4.3 | ✅ Köken bazlı rapor (`llm_draft_reviewed` / `claude_assisted_reviewed`) | Sızıntı payı sayıyla görünüyor (Gün 1'de yapıldı) |

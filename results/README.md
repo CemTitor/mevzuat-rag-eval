@@ -52,7 +52,32 @@ Sonuçları tablo olarak gezmek, günleri karşılaştırmak, arama denemek ve e
 
 **Kural:** Satırları sadece **aynı soru setiyle** (aynı hash) karşılaştır. Soru seti değişirse eski yapılandırmalar yeni setle tekrar çalıştırılır ve tablo yeniden kurulur.
 
-### Arama kalitesi (cevapsız sorular hariç)
+### Yeni golden set (Gün 4.0, `eval/golden.jsonl`, 100 soru, hash `7159cb6dd5`)
+
+Sorular internetteki hazır soru-cevap kaynaklarından alındı, sistemi bilen biri tarafından yazılmadı: KVKK için Kişisel Verileri Koruma Kurumu'nun *100 Soruda KVKK* kitapçığı (53 soru, 3'ü iki sorunun birleşimi), 657 için Akdeniz Üniversitesi hizmet içi eğitim testi (37) ve memurlar.net izin listesi (10). Cevaplar kanun metnine göre yeniden yazıldı, her sorunun beklenen maddesi metinle kontrol edildi. Hepsi cevaplı (cevapsız soru yok; ret ölçümü için `golden_v1` ve `traps` duruyor). Aşağıdaki tablolar eski 40 soruluk setle (`golden_v1`, hash `c7866ff604`) **karşılaştırılamaz**.
+
+| Yöntem | R@1 | R@5 | R@10 | MRR | KVKK R@5 (53) | 657 R@5 (47) |
+|---|---|---|---|---|---|---|
+| `day4_g100_dense` | 0.74 | 0.93 | 0.97 | 0.84 | 0.90 | 0.96 |
+| `day4_g100_bm25` | 0.50 | 0.80 | 0.87 | 0.64 | 0.75 | 0.85 |
+| `day4_g100_hybrid` | 0.64 | 0.90 | 0.95 | 0.77 | 0.86 | 0.94 |
+| `day4_g100_dense_rerank` | **0.82** | **0.98** | **0.99** | **0.90** | 0.97 | 1.00 |
+| `day4_g100_hybrid_rerank` | **0.82** | 0.97 | 0.98 | 0.89 | 0.95 | 1.00 |
+
+| Cevap (`day4_g100_answers_dense_v2`, dense + prompt v2) | Sonuç |
+|---|---|
+| Cevap verdi | 87 / 100 |
+| Yanlış ret | 13: model 9 (madde bağlamdaydı), arama 4 |
+| Çelişkili (cevap + ret cümlesi) | 6 |
+| Citation hatası / uyarısı | 7 / 87, 15 / 87 |
+| Beklenen maddeye atıf | 68 / 87 |
+
+- **Sıralama eski setle aynı:** dense > hibrit > BM25; reranker en iyisi. Hibrit yine dense'i geçmedi.
+- **BM25'in KVKK'daki zayıflığı kısaltmadan:** soruların çoğu "KVKK" diyor, kanun metninde bu kısaltma hiç geçmiyor. BM25 bu sorularda maddeyi ilk 10'da bile bulamıyor (kv03, kv04, kv23).
+- **Hiçbir yöntemin bulamadığı soru:** kv01 "KVKK ne zaman yürürlüğe girdi?" Cevap yürürlük maddesinde (MADDE 32) ve kanunun giriş bilgisinde; ikisi de ilk 10'a girmiyor.
+- **Cevapta asıl sorun model reddi:** 9 soruda doğru madde bağlamdaydı ama model "bulunamadı" dedi (ör. "Memur evlenince kaç gün izin alır?", "Kullanılmayan yıllık izin devreder mi?"). Eski sette bu sayı 2/35 idi; 100 soruda 9. Citation hatası da eski setteki 0'dan 7'ye çıktı. Daha büyük ve dışarıdan gelen set, prompt v2'nin zayıflıklarını görünür kıldı.
+
+### Arama kalitesi, eski set (`golden_v1`, 40 soru, cevapsız sorular hariç)
 
 | Gün | Çalıştırma | Ne eklendi | Soru / hash | R@1 | R@5 | MRR | tek_madde R@5 | kelime_kesin R@5 | parafraz R@5 | cok_madde R@5 |
 |---|---|---|---|---|---|---|---|---|---|---|

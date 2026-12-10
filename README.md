@@ -7,7 +7,7 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 | Özellik | Durum | Gün |
 |---|---|---|
 | Madde bazlı chunking, bge-m3 + Qdrant ingestion, dense arama | ✅ | 1 |
-| 40 soruluk golden set, eval runner, kategori ve köken bazlı rapor | ✅ | 1 |
+| Golden set, eval runner, kategori ve köken bazlı rapor (Gün 4'te 100 soruluk internet kaynaklı sete geçildi) | ✅ | 1, 4 |
 | Streamlit arayüzü (arama, eval, karşılaştırma; Gün 3'te agent sekmesi) | ✅ | 1, 3 |
 | Dipnot temizliği, BM25 + RRF hibrit arama, reranker (hepsi ölçüldü) | ✅ | 2 |
 | Kaynak gösteren cevap üretimi, citation doğrulama, "bilmiyorum" davranışı | ✅ | 2 |
@@ -33,7 +33,8 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 
 - **Madde bazlı chunking:** Kanunlar madde sınırından bölünür, Türkçe büyük/küçük harf (İ/ı) farkı ve çakışan madde numaraları için deterministik ID (uuid5) kullanılır. ✅
 - **Dense arama:** `bge-m3` embedding + Qdrant. ✅
-- **Elle gözden geçirilmiş eval seti:** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
+- **Dış kaynaklı golden set:** 100 soru (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, 657 eğitim testi, memurlar.net), her sorunun beklenen maddesi kanun metniyle kontrol edildi. ✅
+- **İlk eval seti (`golden_v1`):** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
 - **Kategori bazlı rapor:** Tek toplam sayıya değil, Recall@k ve MRR'ın kategori kırılımına bakılır. Her çalıştırma `results/` altına rapor, metrik ve soru bazlı sıra dosyası yazar. ✅
 - **Streamlit arayüzü:** Agent, soru sorma (dense ve hibrit yan yana), arama, eval sonuçları, karşılaştırma ve soru seti tek ekranda; her sekme hangi parçayı kullandığını gösterir. ✅
 - **Arama yöntemleri yan yana ölçüldü:** BM25, BM25 + dense RRF hibrit ve `bge-reranker-v2-m3` (top 20 → top 5). Hibrit bu veride dense'ten kötü çıktı; ölçülmeden "hibrit daha iyidir" denmedi. Varsayılan dense. ✅
@@ -46,7 +47,7 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 
 ## Sonuçlar
 
-Her gün aynı soru setiyle ölçülür. Satırlar yalnızca aynı soru setiyle (aynı hash) karşılaştırılır.
+Her gün aynı soru setiyle ölçülür. Gün 1-3 tabloları ilk 40 soruluk setle (`golden_v1`), Gün 4'ten itibaren 100 soruluk setle. Satırlar yalnızca aynı soru setiyle (aynı hash) karşılaştırılır.
 
 ### Gün 1: dense arama (`bge-m3`), 35 cevaplanabilir soru ✅
 
@@ -85,6 +86,16 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 | SQL guardrail | 29 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
 
 - **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'teki model karşılaştırmasında (4.5) tekrar bakılacak.
+
+### Gün 4: yeni golden set (100 soru) ✅
+
+| Ölçüm | Sonuç |
+|---|---|
+| Arama (R@5) | dense 0.93, BM25 0.80, hibrit 0.90, dense + reranker **0.98**, hibrit + reranker 0.97 |
+| Cevap, prompt v2 (dense) | 100 sorudan 87 cevap; yanlış ret 9 (model) + 4 (arama), citation hatası 7 |
+
+- Yöntemlerin sırası eski setle aynı; hibrit yine dense'i geçmedi.
+- Dış kaynaklı sorular cevap tarafındaki zayıflığı gösterdi: model, doğru madde bağlamdayken 9 soruda "bulunamadı" dedi (eski sette 2).
 
 ### Sonraki ölçümler 🔄
 
@@ -221,7 +232,7 @@ Claude Desktop gibi bir istemciye eklemek için:
 |---|---|
 | `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), salt-okunur SQL (`db`), HTTP API (`api`) |
 | `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `build_db`, `review_eval`, `difficulty` |
-| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu) ve hazırlama kuralları |
+| `eval/` | `golden.jsonl` (100 soru, internet kaynaklı), `golden_v1.jsonl` (ilk 40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu) ve hazırlama kuralları |
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü (agent, soru sor, arama, eval, karşılaştırma, soru seti; her sekme hangi parçayı kullandığını gösterir) |

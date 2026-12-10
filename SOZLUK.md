@@ -325,7 +325,7 @@ Doğru cevap 6698 M21'de ("Kurul dokuz üyeden oluşur") ama skoru 0.567 ile **1
 
 ### Dosyalar
 - `eval/draft.jsonl`: LLM'in yazdığı **taslak** sorular (23 adet). Onaylanınca `status: approved` olur.
-- `eval/golden.jsonl`: Onaylı, ölçümde kullanılan set. Her satır: `id, category, question, expected (kaynak + madde), answer_hint, origin, status`.
+- `eval/golden.jsonl`: Ölçümde kullanılan set (Gün 4'ten itibaren 100 soruluk internet kaynaklı set; ilk 40 soru `eval/golden_v1.jsonl`). Her satır: `id, category, question, expected (kaynak + madde), answer_hint, origin, status`.
 - `eval/README.md`: Format ve hedef dağılım.
 
 ### Hedef dağılım (40 soru)

@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "name": "day4_g100_answers_dense_v2",
+    "date": "2026-12-10",
+    "retriever": "dense",
+    "collection": "mevzuat_clean",
+    "prompt": "v2",
+    "model": "qwen2.5:7b-instruct",
+    "questions": "eval/golden.jsonl",
+    "n_questions": 100,
+    "golden_hash": "7159cb6dd5",
+    "subset": null,
+    "seconds": 1917.0
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 96,
+      "cevap_verdi": 83,
+      "yanlis_ret_model": 9,
+      "yanlis_ret_arama": 4,
+      "celiskili": 6,
+      "citation_hata": 7,
+      "citation_uyari": 15,
+      "beklenene_atif": 64
+    },
+    "TOPLAM": {
+      "n": 100,
+      "cevap_verdi": 87,
+      "yanlis_ret_model": 9,
+      "yanlis_ret_arama": 4,
+      "celiskili": 6,
+      "citation_hata": 7,
+      "citation_uyari": 15,
+      "beklenene_atif": 68
+    },
+    "cok_madde": {
+      "n": 4,
+      "cevap_verdi": 4,
+      "yanlis_ret_model": 0,
+      "yanlis_ret_arama": 0,
+      "celiskili": 0,
+      "citation_hata": 0,
+      "citation_uyari": 0,
+      "beklenene_atif": 4
+    },
+    "_sure": {
+      "ort_uretim_sn": 19.1,
+      "max_uretim_sn": 46.35
+    }
+  }
+}
