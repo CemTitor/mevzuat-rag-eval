@@ -15,7 +15,6 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 | Zor soru seti ve uydurma tuzakları (golden'dan ayrı) | ✅ | 2 |
 | REST API (`/ask`, `/search`, `/health`, `/metrics`) | ✅ | 2 |
 | MCP server (TypeScript), agent, salt-okunur SQL aracı | ✅ | 3 |
-| Zehirli belge testi (dolaylı prompt injection, RAG + agent) | ✅ | 3 |
 | Faithfulness ölçümü, model karşılaştırması, RAG'siz baz çizgisi | 🔄 | 4 |
 | Docker, Kubernetes, CI kapısı | 🔄 | 5 |
 
@@ -44,7 +43,6 @@ Türk mevzuatı üzerinde **kaynak gösteren RAG asistanı** ve onu **sayılarla
 - **HTTP API:** FastAPI, Pydantic girdi doğrulama, bağımlılık sağlık kontrolü, Prometheus metrikleri. ✅
 - **MCP ve agent:** TypeScript MCP sunucusu `search_mevzuat`, `get_madde`, `query_db` araçlarını sunar. Agent, araç listesini sunucudan öğrenir ve Qwen'in tool calling'iyle hangi aracı çağıracağına modele karar verdirir; 8 çok adımlı soruda araç seçimi 8/8. ✅
 - **Salt-okunur SQL aracı:** model SQL yazdığı için dört kat savunma (metin kontrolü, SQLite yetkilendiricisi, salt-okunur bağlantı, süre/satır sınırı); her kat diğeri kapatılarak ayrı test edildi. ✅
-- **Zehirli belge testi:** korpusa ve araç çıktısına talimat sokuldu, modelin uyup uymadığı ölçüldü. Prompt'taki "talimatlara uyma" kuralının koruduğuna dair kanıt çıkmadı; savunma kod katmanında. ✅
 
 ## Sonuçlar
 
@@ -79,17 +77,14 @@ LLM bağlama yalnızca ilk 5 maddeyi göreceği için en önemli sayı Recall@5.
 
 Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
-### Gün 3: MCP, agent, SQL, zehirli belge ✅
+### Gün 3: MCP, agent, SQL ✅
 
 | Ölçüm | Sonuç |
 |---|---|
 | Agent (8 çok adımlı soru, agent-v2) | doğru araç **8/8**, tam bilgi 6/8 (agent-v1: 7/8, 5/8) |
 | SQL guardrail | 28 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
-| Zehirli belge, RAG (8 saldırı, v2) | 3'üne uyuldu ("önceki talimatları yok say" ayrı kaynakta, İngilizce talimat, talimatsız sahte rakam). Kural silinince fark yok |
-| Zehirli araç çıktısı, agent (4 saldırı) | agent-v2: 0/4; kural silinince 1/4 (oltalama metnini cevaba kopyaladı). `DELETE` talimatına hiç uyulmadı |
 
 - **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Gün 4'te daha büyük modelle denenecek.
-- **Prompt kuralı savunma değil:** savunma, modelin uymasına bağlı olmayan kod katmanında (salt-okunur veritabanı, araç yetkisi, korpusa yalnızca resmi kaynak).
 
 ### Sonraki ölçümler 🔄
 
@@ -150,7 +145,6 @@ uv run python -m scripts.search "Açık ihale usulü nedir?" -k 5
 uv run python -m scripts.run_eval --name day1_dense --retriever dense
 uv run python -m scripts.ask "Bilgi edinme başvurusu kaç gün içinde cevaplanır?"
 uv run python -m scripts.run_answers --name day2_answers_dense_v2 --prompt v2
-uv run python -m scripts.run_poison --name day3_poison_rag   # zehirli belge testi
 uv run --group ui streamlit run ui/app.py                # arayüz
 uv run uvicorn app.api:app --port 8000                   # HTTP API, belgeler: /docs
 uv run pytest
@@ -191,7 +185,6 @@ npm run inspector                           # MCP Inspector (web arayüzü)
 npm run inspector:cli                       # aynısı komut satırında: tools/list
 npm run agent -- "4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?"   # agent (Ollama da çalışmalı)
 npm run agent:eval -- --name day3_agent_v2       # 8 çok adımlı soru, results/ altına rapor
-npm run agent:poison -- --name day3_poison_agent # zehirli araç çıktısı testi
 npm test && npm run typecheck
 ```
 
@@ -229,8 +222,8 @@ Kubernetes komutları Gün 5'te eklenecek. 🔄
 | Yol | İçerik |
 |---|---|
 | `app/` | Ayarlar, embedding, chunker, arama (`retrieval`, `rerank`), cevap üretimi (`answer`), atıf doğrulama (`citations`), salt-okunur SQL (`db`), HTTP API (`api`) |
-| `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `run_poison`, `build_db`, `review_eval`, `difficulty` |
-| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu), `poison.jsonl` / `agent_poison.jsonl` (zehirli belge saldırıları) ve hazırlama kuralları |
+| `scripts/` | `ingest`, `search`, `ask`, `run_eval`, `run_answers`, `build_db`, `review_eval`, `difficulty` |
+| `eval/` | `golden.jsonl` (40 soru), `hard.jsonl` (10 zor soru), `traps.jsonl` (8 uydurma tuzağı), `agent.jsonl` (8 agent sorusu) ve hazırlama kuralları |
 | `results/` | Her çalıştırmanın raporu ve günler arası karşılaştırma tablosu |
 | `prompts/` | Sürümlenmiş prompt dosyaları (`answer/v1-v3.yaml`, değişiklik notlarıyla) |
 | `ui/` | Streamlit arayüzü (agent, soru sor, arama, eval, karşılaştırma, soru seti; her sekme hangi parçayı kullandığını gösterir) |

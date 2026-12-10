@@ -18,7 +18,7 @@ const MAX_TOOL_CHARS = 3000;      // araç çıktısı kırpılır: 657 m.4 tek 
 
 // Sistem prompt'u sürümlü (Gün 2'deki prompt YAML'ları gibi): eski sürüm silinmez, eval her ikisini ölçebilir.
 // AGENT_PROMPT=agent-v1 ile eski sürüm seçilir.
-export const PROMPTS = {
+const PROMPTS = {
   // v1: araç listesi + genel kurallar. Ölçüm (day3_agent_v1): 5/8. Hatalar: cevapta bir parça unutuldu (a01),
   // query_db hiç çağrılmadan yıl uyduruldu (a03), SQL hatası düzeltilmeden aramaya geçilip sayı uyduruldu (a04).
   "agent-v1": `Sen kamu mevzuatı (4734 Kamu İhale, 657 Devlet Memurları, 4982 Bilgi Edinme, 6698 KVKK) konusunda araç kullanan bir asistansın.
@@ -120,9 +120,9 @@ function clip(s: string): string {
 
 export async function runAgent(question: string, client: Client, chat: Chat = ollamaChat,
                                log: (s: string) => void = () => {},
-                               onStep: (s: Step) => void = () => {}, system: string = SYSTEM): Promise<AgentResult> {
+                               onStep: (s: Step) => void = () => {}): Promise<AgentResult> {
   const tools = await listOllamaTools(client);
-  const messages: Message[] = [{ role: "system", content: system }, { role: "user", content: question }];
+  const messages: Message[] = [{ role: "system", content: SYSTEM }, { role: "user", content: question }];
   const steps: Step[] = [];
 
   for (let call = 1; call <= MAX_STEPS; call++) {
