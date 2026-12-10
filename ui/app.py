@@ -363,6 +363,34 @@ def _retrievers() -> list[str]:
 
 # ---------- sekme 3: karşılaştırma ----------
 
+def _question_sets() -> dict[str, str]:
+    """İçerik hash'i -> soru dosyası adı (eval/*.jsonl). Çalıştırmalar meta'daki hash ile eşlenir:
+    dosya adı değişse de içerik aynıysa aynı set sayılır."""
+    import hashlib  # run_eval.py ile aynı: sha256'nın ilk 10 hanesi
+    return {hashlib.sha256(p.read_bytes()).hexdigest()[:10]: p.name for p in sorted((ROOT / "eval").glob("*.jsonl"))}
+
+
+def _compare_table(names: list[str], data: dict[str, dict]) -> None:
+    cats = []  # sütun sırası: setteki kategoriler ilk görüldüğü sırayla, cevapsız hariç (recall yok)
+    for n in names:
+        cats += [c for c in data[n]["summary"] if c not in ("TOPLAM", "cevapsiz", *cats)]
+    rows = []
+    for n in names:
+        d = data[n]
+        t = d["summary"]["TOPLAM"]
+        row = {"Çalıştırma": n, "Retriever": d["meta"]["retriever"], "Soru": d["meta"]["n_questions"],
+               "R@1": t["recall@1"], "R@5": t["recall@5"], "MRR": t["mrr"]}
+        if len(cats) > 1:
+            for c in cats:
+                row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
+        rows.append(row)
+    df = pd.DataFrame(rows).set_index("Çalıştırma")
+    metric_cols = [c for c in df.columns if c not in ("Retriever", "Soru")]
+    st.dataframe(df.style.apply(_shade, subset=metric_cols)
+                 .format({c: _star_best(df[c].max()) for c in metric_cols}, na_rep="–"),
+                 width="stretch")
+
+
 def tab_compare() -> None:
     st.subheader("Karşılaştırma")
     _uses("Karşılaştırma", "Model çalışmaz: kayıtlı sonuçlar (results/).")
@@ -371,44 +399,40 @@ def tab_compare() -> None:
     if not chosen:
         return
     data = {n: load_run(n, run_mtime(n))[0] for n in chosen}
-    hashes = {n: d["meta"]["golden_hash"] for n, d in data.items()}
-    if len(set(hashes.values())) > 1:
-        st.warning(f"Soru setleri farklı, karşılaştırma yanıltıcı olabilir: {hashes}")
+    sets = _question_sets()
+    groups: dict[str, list[str]] = {}
+    for n in chosen:
+        groups.setdefault(data[n]["meta"]["golden_hash"], []).append(n)
 
-    rows = []
-    for n, d in data.items():
-        t = d["summary"]["TOPLAM"]
-        row = {"Çalıştırma": n, "Retriever": d["meta"]["retriever"], "Soru": d["meta"]["n_questions"],
-               "R@1": t["recall@1"], "R@5": t["recall@5"], "MRR": t["mrr"]}
-        for c in ("tek_madde", "kelime_kesin", "parafraz", "cok_madde", "zor"):
-            row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
-        rows.append(row)
-    df = pd.DataFrame(rows).set_index("Çalıştırma")
-    metric_cols = [c for c in df.columns if c not in ("Retriever", "Soru")]
-    st.dataframe(df.style.apply(_shade, subset=metric_cols)
-                 .format({c: _star_best(df[c].max()) for c in metric_cols}, na_rep="–"),
-                 width="stretch")
-    st.caption("Renk her sütunda ayrı: ★ ve parlak yeşil o sütunun en iyisi (eşitse hepsi), "
-               "diğerleri değere göre soluklaşır. Göreli renk: 0.97 ile 1.00 arasındaki küçük fark da belirgin görünebilir.")
+    st.caption("Her soru seti ayrı tablo: farklı setlerin skorları birbiriyle karşılaştırılmaz. "
+               "Renk her sütunda ayrı: ★ ve parlak yeşil o sütunun en iyisi (eşitse hepsi), "
+               "diğerleri değere göre soluklaşır.")
+    for h, names in groups.items():
+        fname = sets.get(h, "bilinmeyen set (dosya değişmiş)")
+        st.markdown(f"**{fname}** · {data[names[0]]['meta']['n_questions']} soru · hash `{h}`")
+        _compare_table(names, data)
 
-    if len(chosen) >= 2:
-        st.markdown("**İki çalıştırma arasında farklı sonuç veren sorular**")
-        a, b = st.columns(2)
-        ra = a.selectbox("A", chosen, index=0)
-        rb = b.selectbox("B", chosen, index=len(chosen) - 1)
-        qa = {r["id"]: r for r in load_run(ra, run_mtime(ra))[1]}
-        qb = {r["id"]: r for r in load_run(rb, run_mtime(rb))[1]}
-        diff = []
-        for qid in qa.keys() & qb.keys():
-            x, y = qa[qid], qb[qid]
-            if x["category"] == "cevapsiz" or x["ranks"] == y["ranks"]:
-                continue
-            diff.append({"id": qid, "soru": x["question"], "kategori": x["category"],
-                         f"{ra} sıra": str(x["ranks"]), f"{rb} sıra": str(y["ranks"])})
-        if diff:
-            st.dataframe(pd.DataFrame(diff).sort_values("id"), width="stretch", hide_index=True)
-        else:
-            st.success("Sıralamalar aynı.")
+    st.markdown("**İki çalıştırma arasında farklı sonuç veren sorular**")
+    a, b = st.columns(2)
+    ra = a.selectbox("A", chosen, index=0)
+    same = [n for n in chosen if data[n]["meta"]["golden_hash"] == data[ra]["meta"]["golden_hash"] and n != ra]
+    if not same:
+        st.info("Bu setle koşulmuş başka çalıştırma seçili değil.")
+        return
+    rb = b.selectbox("B (aynı soru seti)", same, index=len(same) - 1)
+    qa = {r["id"]: r for r in load_run(ra, run_mtime(ra))[1]}
+    qb = {r["id"]: r for r in load_run(rb, run_mtime(rb))[1]}
+    diff = []
+    for qid in qa.keys() & qb.keys():
+        x, y = qa[qid], qb[qid]
+        if x["category"] == "cevapsiz" or x["ranks"] == y["ranks"]:
+            continue
+        diff.append({"id": qid, "soru": x["question"], "kategori": x["category"],
+                     f"{ra} sıra": str(x["ranks"]), f"{rb} sıra": str(y["ranks"])})
+    if diff:
+        st.dataframe(pd.DataFrame(diff).sort_values("id"), width="stretch", hide_index=True)
+    else:
+        st.success("Sıralamalar aynı.")
 
 
 def _shade(col: pd.Series) -> list[str]:
