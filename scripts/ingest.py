@@ -55,7 +55,9 @@ def upsert(chunks: list[Chunk], collection: str) -> None:
             vectors_config=VectorParams(size=settings.embed_dim, distance=Distance.COSINE),
         )
     # Kaynak + madde ön eki embedding'e girer: "4734 MADDE 21" sorgusu doğru yeri bulsun.
-    vectors = embed([f"{c.source} {c.madde}\n{c.text}" for c in chunks])
+    # DEMO (Faz 4.7): parçayı embed etmeden önce 200 karakterde kes. Kasten kötü değişiklik;
+    # retrieval regression gate'in bunu yakaladığını göstermek için. Merge edilmez.
+    vectors = embed([f"{c.source} {c.madde}\n{c.text[:200]}" for c in chunks])
     client.upsert(
         collection,
         points=[PointStruct(id=c.id, vector=v, payload=c.to_dict()) for c, v in zip(chunks, vectors)],
