@@ -2,9 +2,9 @@
 __pycache__/
 .env
 data/chunks*.jsonl
-data/raw/*.pdf
 .DS_Store
 .pytest_cache/
 .claude/
 .agents/
 data/mevzuat.db
+results/ci_*/

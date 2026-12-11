@@ -1,0 +1,139 @@
+# Retrieval regression gate (Faz 4.7).
+#
+# Korpusu sıfırdan indeksler (data/raw PDF'leri → madde bazlı parçalar → bge-m3 → Qdrant),
+# 100 soruluk golden seti dense aramayla koşar ve sonucu eval/ci_baseline.json ile karşılaştırır.
+# Recall@10 referansa göre 1 sorudan fazla düşerse iş kırmızı olur. Rapor PR'a yorum olarak yazılır.
+#
+# Yalnızca aramayı etkileyebilecek dosyalar değişince çalışır. Reranker (torch) ve LLM kapıda yok:
+# kapı ucuz ve hızlı kalsın, cevap kalitesi ayrı ölçülüyor.
+#
+# Referansı ilk kez üretmek ya da bilerek güncellemek: bu iş "Run workflow" ile elle çalıştırılır,
+# "ci_dense" artefaktı indirilip results/ci_dense/ altına açılır ve
+#   uv run python -m scripts.ci_gate --run ci_dense --write-baseline
+# ile eval/ci_baseline.json yazılıp commit'lenir. Referans CI'ın ürettiği sonuçtur: embedding burada
+# CPU'da, geliştirme makinesinde GPU'da hesaplanıyor ve sıralar çok az farklı çıkabilir.
+name: retrieval-gate
+
+on:
+  pull_request:
+    paths:
+      - "app/text.py"
+      - "app/embed.py"
+      - "app/retrieval.py"
+      - "app/config.py"
+      - "scripts/ingest.py"
+      - "scripts/run_eval.py"
+      - "scripts/ci_gate.py"
+      - "eval/golden.jsonl"
+      - "eval/ci_baseline.json"
+      - "data/raw/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/retrieval-gate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/text.py"
+      - "app/embed.py"
+      - "app/retrieval.py"
+      - "app/config.py"
+      - "scripts/ingest.py"
+      - "scripts/run_eval.py"
+      - "scripts/ci_gate.py"
+      - "eval/golden.jsonl"
+      - "eval/ci_baseline.json"
+      - "data/raw/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/retrieval-gate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write      # rapor PR'a yorum olarak yazılır
+
+concurrency:
+  group: retrieval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OLLAMA_IMAGE: ollama/ollama:0.40.19     # geliştirmedeki sürümle aynı
+  EMBED_MODEL: bge-m3
+  EMBED_DIGEST: "790764642607"            # geliştirmede kullanılan bge-m3 (ollama list)
+  OLLAMA_URL: http://localhost:11434
+  QDRANT_URL: http://localhost:6333
+  COLLECTION: mevzuat_clean
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.0
+        ports:
+          - 6333:6333
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync
+
+      # Model (~1.2 GB) her çalıştırmada indirilmesin.
+      - name: Restore Ollama models
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama
+          key: ollama-${{ env.OLLAMA_IMAGE }}-${{ env.EMBED_MODEL }}-${{ env.EMBED_DIGEST }}
+
+      - name: Start Ollama and pull the embedding model
+        run: |
+          mkdir -p ~/.ollama
+          docker run -d --name ollama -p 11434:11434 -v ~/.ollama:/root/.ollama "$OLLAMA_IMAGE"
+          for i in $(seq 1 30); do curl -sf "$OLLAMA_URL/api/tags" >/dev/null && break; sleep 2; done
+          docker exec ollama ollama pull "$EMBED_MODEL"
+          digest=$(docker exec ollama ollama list | awk -v m="$EMBED_MODEL:latest" '$1==m {print $2}')
+          echo "bge-m3 digest: $digest"
+          if [ "$digest" != "$EMBED_DIGEST" ]; then
+            echo "::warning::bge-m3 digest $digest, geliştirmedeki $EMBED_DIGEST değil; model güncellenmiş olabilir"
+          fi
+
+      - name: Index the corpus
+        run: uv run python -m scripts.ingest
+
+      - name: Run golden set (dense)
+        run: uv run python -m scripts.run_eval --name ci_dense --retriever dense
+
+      - name: Compare with baseline
+        id: gate
+        continue-on-error: true
+        run: uv run python -m scripts.ci_gate --run ci_dense --report gate.md
+
+      - name: Write report to job summary
+        if: always()
+        run: cat gate.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Comment on the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file gate.md --edit-last --create-if-none
+
+      - name: Upload run (for updating the baseline)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci_dense
+          path: results/ci_dense/
+
+      - name: Fix cache file ownership
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" ~/.ollama
+
+      - name: Fail if the gate broke
+        if: steps.gate.outcome == 'failure'
+        run: |
+          echo "::error::Retrieval regression gate kırıldı: Recall@10 referansa göre 1 sorudan fazla düştü (rapor: job summary)"
+          exit 1
