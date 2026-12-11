@@ -45,6 +45,25 @@ uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2 --only
 
 Bir cevap çalıştırmasının (`answers.jsonl`) üstüne koşar; bağlamı aynı arama ayarlarıyla yeniden kurar ve farklıysa `context_mismatch` olarak işaretler. Aynı klasöre `judge.jsonl` (soru başına karar ve iddialar), `judge_metrics.json` ve `judge_rapor.md` (kategori/köken tabloları, yanlış ve kısmi cevaplar, desteklenmeyen atıflar, 10 kararlık elle kontrol listesi) yazar.
 
+### CI regression gate (Faz 4.7)
+
+Her PR'da (ve main'e push'ta) aramayı etkileyen bir dosya değiştiyse (`app/text.py`, `embed.py`, `retrieval.py`, `config.py`, ingest, run_eval, ci_gate, golden set, PDF'ler, bağımlılıklar) GitHub Actions korpusu sıfırdan indeksler, 100 soruyu dense ile koşar ve `scripts/ci_gate.py` ile `eval/ci_baseline.json`'a karşılaştırır.
+
+- **Kural:** Recall@10 referansa göre **1 sorudan fazla** düşerse kırmızı. Çok maddeli sorudaki yarım kayıp yarım soru sayılır.
+- **Rapor:** PR'a yorum ve job summary: metrik tablosu, düşen ve yükselen sorular id'leriyle.
+- **Karşılaştırılamaz durum:** soru seti hash'i, arama yöntemi ya da koleksiyon referanstakinden farklıysa kapı karşılaştırma yapmadan kırılır ve "referansı güncelle" der.
+- **Referans neden CI'ın sonucu:** embedding CI'da CPU'da, geliştirmede GPU'da (Metal) hesaplanıyor. İlk CI sonucu yerel sonuçla aynı çıktı (100 sorudan yalnızca kv05'in sırası 8 → 7), ama referans yine de CI'dan alınır.
+- **Kanıt:** [demo PR](https://github.com/CemTitor/turkish-legal-rag-eval/pull/1): parçayı 200 karakterde kesen değişiklik Recall@10'u 0.965 → 0.825 düşürdü (14 soru), kapı kırıldı.
+
+Referansı bilerek güncellemek (soru seti ya da parçalama değiştiyse): workflow'u GitHub'da elle çalıştır (Actions → retrieval-gate → Run workflow, ilgili dalda), sonra
+
+```bash
+gh run download <run-id> -n ci_dense -D results/ci_dense
+uv run python -m scripts.ci_gate --run ci_dense --write-baseline   # eval/ci_baseline.json
+```
+
+ve değişikliğin nedenini commit mesajına yaz.
+
 ### Notlar
 
 Notlar çalıştırma başına değil **faz başına** tek dosyada: `results/notlar/phase1.md`, `results/notlar/phase2.md`, ... Faz sonunda o fazın bütün çalıştırmaları için bir kez yazılır.

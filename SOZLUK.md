@@ -235,7 +235,7 @@ Bu bir **iddia**. Model seçimi, aynı eval setinde Qwen, Llama 3.1 8B ve Gemma 
 - **Recall@5:** Doğru madde **ilk 5 sonuç içinde** mi? 40 sorunun 36'sında öyleyse Recall@5 = **0.90**. İlk 5'te yoksa LLM onu hiç görmez.
 - **MRR (Mean Reciprocal Rank):** Doğru madde **kaçıncı sırada**? 1. sıra 1 puan, 2. sıra 1/2, 3. sıra 1/3, bulunamazsa 0. Sonra ortalaması alınır. Recall "bulundu mu?", MRR "ne kadar üstte?" sorusuna bakar.
 - **Faithfulness (sadakat):** **Cevap** kalitesi. Cevaptaki iddiaların ne kadarı verilen parçalarda gerçekten yazıyor? Düşükse model halüsinasyon görüyor demektir.
-- **Recall düşmesi:** Bir değişiklik (chunk boyutu, model) Recall@5'i düşürürse sistem bozulmuş demektir. **CI kapısı** (her kod değişikliğinde otomatik çalışan test) bunu yakalar ve değişikliği reddeder.
+- **Recall düşmesi:** Bir değişiklik (chunk boyutu, model) Recall@5'i düşürürse sistem bozulmuş demektir. **CI kapısı** (regression gate, her kod değişikliğinde otomatik çalışan test) bunu yakalar ve değişikliği reddeder. **Bu projeden örnek:** parçaları embed etmeden önce 200 karakterde kesmek "hız optimizasyonu" gibi masum görünür; testler geçer, kod çalışır. Ama madde metninin çoğu vektöre girmediği için Recall@10 0.965 → 0.825 düştü (14 soru) ve kapı PR'ı kırmızıya çevirdi. Birim testleri kodun *çalıştığını*, eval kapısı *doğru sonuç verdiğini* kontrol eder.
 
 Ayrı ölçmenin değeri: Cevap yanlışsa suç **aramada** mı (doğru madde gelmedi) yoksa **modelde** mi (madde geldi ama yanlış okundu), bunu ayırt edebilmek.
 
@@ -439,8 +439,8 @@ Kaynak: 27 AI project.
 | Citation doğrulama | ✅ | Hybrid RAG, KG-RAG Faz 4 |
 | FastAPI `/ask`, `/metrics` | ✅ | Hybrid RAG, Research Assistant, Gateway |
 | SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
-| Model karşılaştırması | 🔜 | Cost Autopilot, Slotfill |
-| CI kapısı (Recall@10 1 puandan fazla düşerse PR kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
+| Model karşılaştırması | ⛔ kesildi | Cost Autopilot, Slotfill |
+| CI kapısı (Recall@10 1 sorudan fazla düşerse PR kırılır) | ✅ | Regression Detection, Groundtruth, LLM-as-Judge |
 | LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
 | Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal) | 🔜 | Hybrid RAG, Groundtruth |
 | Güven puanı ve eşik altında cevap vermeme | 🔜 | Hybrid RAG |

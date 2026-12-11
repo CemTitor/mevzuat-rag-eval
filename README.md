@@ -101,6 +101,7 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 |---|---|
 | Arama (R@5) | dense 0.93, BM25 0.80, hibrit 0.90, dense + reranker **0.98**, hibrit + reranker 0.97 |
 | Cevap, prompt v2 (dense) | 100 sorudan 87 cevap; yanlış ret 9 (model) + 4 (arama), citation hatası 7 |
+| CI regression gate (4.7) | Her PR'da korpus sıfırdan indekslenip 100 soru koşuluyor; Recall@10 referanstan (0.965) 1 sorudan fazla düşerse PR kırmızı. Kasten kötü değişiklik (parçayı 200 karakterde kesmek) yakalandı: 0.965 → 0.825 ([demo PR](https://github.com/CemTitor/turkish-legal-rag-eval/pull/1)) |
 | LLM-as-a-judge (`qwen2.5:14b`, hakem prompt v1) | Answer correctness 0.68 (cevaplananda 0.79), faithfulness 0.92, citation precision 0.87; 4 yanlış cevap, hepsi kod kontrolünden temiz geçmişti. **0.68 bir üst sınır:** hakem v1'de leniency bias var, ana hükmü ters cevaplar da "kısmen" (0.5) sayılıyor; v2 ve human evaluation 4.9'dan önce |
 
 - Yöntemlerin sırası eski setle aynı; hibrit yine dense'i geçmedi.
@@ -111,7 +112,7 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | CI regression gate, parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
+| Faz 4 | Parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
 
 ## Mimari
 
