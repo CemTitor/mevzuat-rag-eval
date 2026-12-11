@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "answers": "phase2_hard_answers_dense_v2",
+    "date": "2026-12-10",
+    "judge_model": "qwen2.5:14b-instruct",
+    "judge_prompt": "v1",
+    "answer_model": "qwen2.5:7b-instruct",
+    "answer_prompt": "v2",
+    "retriever": "dense",
+    "n": 10,
+    "golden_hash": "e366c55158",
+    "context_mismatch": [],
+    "seconds": 180.9
+  },
+  "summary": {
+    "zor": {
+      "n": 10,
+      "dogru": 2,
+      "kismen": 1,
+      "yanlis": 1,
+      "ret": 6,
+      "hata": 0,
+      "dogruluk": 0.25,
+      "dogruluk_cevaplananda": 0.625,
+      "faithfulness": 0.75,
+      "atif_dogrulugu": 0.875,
+      "desteklenmeyen_atif": 1
+    },
+    "TOPLAM": {
+      "n": 10,
+      "dogru": 2,
+      "kismen": 1,
+      "yanlis": 1,
+      "ret": 6,
+      "hata": 0,
+      "dogruluk": 0.25,
+      "dogruluk_cevaplananda": 0.625,
+      "faithfulness": 0.75,
+      "atif_dogrulugu": 0.875,
+      "desteklenmeyen_atif": 1
+    }
+  },
+  "by_origin": {
+    "manual_verified": {
+      "n": 10,
+      "dogru": 2,
+      "kismen": 1,
+      "yanlis": 1,
+      "ret": 6,
+      "hata": 0,
+      "dogruluk": 0.25,
+      "dogruluk_cevaplananda": 0.625,
+      "faithfulness": 0.75,
+      "atif_dogrulugu": 0.875,
+      "desteklenmeyen_atif": 1
+    },
+    "TOPLAM": {
+      "n": 10,
+      "dogru": 2,
+      "kismen": 1,
+      "yanlis": 1,
+      "ret": 6,
+      "hata": 0,
+      "dogruluk": 0.25,
+      "dogruluk_cevaplananda": 0.625,
+      "faithfulness": 0.75,
+      "atif_dogrulugu": 0.875,
+      "desteklenmeyen_atif": 1
+    }
+  }
+}

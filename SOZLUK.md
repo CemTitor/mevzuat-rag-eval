@@ -423,7 +423,7 @@ Kaynak: 27 AI project.
 | SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
 | Model karşılaştırması | 🔜 | Cost Autopilot, Slotfill |
 | CI kapısı (Recall@10 1 puandan fazla düşerse PR kırılır) | 🔜 | Regression Detection, Groundtruth, LLM-as-Judge |
-| LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu | 🔜 | Hybrid RAG, Groundtruth, LLM-as-Judge |
+| LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
 | Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal) | 🔜 | Hybrid RAG, Groundtruth |
 | Güven puanı ve eşik altında cevap vermeme | 🔜 | Hybrid RAG |
 | `/documents`, `/ingest`, Docker Compose + seed script | 🔜 | Hybrid RAG |
@@ -473,7 +473,8 @@ Kaynak: 27 AI project.
 **Değerlendirme**
 - **RAGAS, DeepEval**: Hazır RAG metrikleri (faithfulness, relevance) ve CI entegrasyonu. Biz metrikleri kendimiz yazdık.
 - **lm-eval-harness**: Standart benchmark'larla model ölçer.
-- **LLM-as-judge** 🔜: Bir modelin başka bir modelin cevabını puanlaması.
+- **LLM-as-judge** ✅: Bir modelin başka bir modelin cevabını puanlaması. Bizde `qwen2.5:14b` hakem, `qwen2.5:7b` cevaplayan (Faz 4.4). Hakem yalnızca etiket verir (doğru/kısmen/yanlış, iddia bağlamda mı, atıf destekliyor mu); skorları kod hesaplar.
+- **Faithfulness** ✅: Cevaptaki iddiaların ne kadarının bağlamda dayanağı olduğu. Doğrulukla aynı şey değil: bağlamı aynen aktaran ama soruyu kaçıran cevap faithful olup yanlış olabilir.
 - **Cohen kappa, Spearman**: Hakem modelin insanla ne kadar uyuştuğunu ölçen istatistikler.
 - **scipy.stats**: A/B testinde anlamlılık testi (t-test).
 
@@ -533,7 +534,10 @@ Golden set'i soruları yazan kişi kanunu bildiği için sorular kanun diline ya
 Değerlendirme verisi de hatalı olabilir. h05'te model "üç yıl" dedi, uydurma sanıldı; metne bakınca M59'da mahkeme yasağı için gerçekten "üç yıla kadar" yazdığı görüldü, etiket eksikti. Kural: "model yanlış" demeden önce kaynağa bak; düzeltmeyi gizleme, kayıt altına al.
 
 ### Kod kontrolü neyi yakalamaz?
-Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir (faithfulness, LLM-as-judge, Faz 4).
+Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir. Faz 4.4'te eklendi: LLM hakem h02'yi yanlış buldu, 100 soruluk sette de kod kontrolünden temiz geçen 4 yanlış cevap yakaladı.
+
+### Hakemi kim denetler?
+LLM hakem de hata yapar. Bizimki "kısmen" kararında cömert: beklenenin tersini söyleyen bir cevaba (dm46) kısmen verdi. Bu yüzden hakem kararlarından rastgele 10 tanesi elle kontrol edilir; hakemin insanla uyumu ölçülmeden skoru mutlak doğru sayılmaz. Hakemin cevaplayanla aynı aileden olması (ikisi de Qwen2.5) ayrıca bir yanlılık riski.
 
 ### Sorgu yeniden yazma (query rewriting)
 Aramadan önce LLM'e soruyu kanun diline çevirtmek: "bütün memurlar anlaşıp işe gitmese" → "memurların toplu olarak görevlerine gelmemesi". Zor sette arama kaçışlarının (h03, h07) muhtemel çözümü. Maliyeti: her soruda bir LLM çağrısı daha.

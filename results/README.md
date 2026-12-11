@@ -36,6 +36,15 @@ uv run python -m scripts.run_answers --name phase2_hard_answers_dense_v2 --quest
 
 `results/<ad>/` altına `rapor.md`, `metrics.json`, `answers.jsonl` (her sorunun cevabı, bağlamı, atıfları) yazar.
 
+### LLM hakem (Faz 4.4)
+
+```bash
+uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2          # 100 soru, ~78 dk
+uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2 --only h02 # deneme, dosya yazmaz
+```
+
+Bir cevap çalıştırmasının (`answers.jsonl`) üstüne koşar; bağlamı aynı arama ayarlarıyla yeniden kurar ve farklıysa `context_mismatch` olarak işaretler. Aynı klasöre `judge.jsonl` (soru başına karar ve iddialar), `judge_metrics.json` ve `judge_rapor.md` (kategori/köken tabloları, yanlış ve kısmi cevaplar, desteklenmeyen atıflar, 10 kararlık elle kontrol listesi) yazar.
+
 ### Notlar
 
 Notlar çalıştırma başına değil **faz başına** tek dosyada: `results/notlar/phase1.md`, `results/notlar/phase2.md`, ... Faz sonunda o fazın bütün çalıştırmaları için bir kez yazılır.
@@ -126,7 +135,7 @@ Sorular internetteki hazır soru-cevap kaynaklarından alındı, sistemi bilen b
 
 ### Cevap kalitesi (Faz 2'den itibaren)
 
-Kodla ölçülür (`scripts/run_answers.py`), LLM hakem yok. Cevabın içerik doğruluğu henüz ölçülmüyor (Faz 4.4).
+Kodla ölçülür (`scripts/run_answers.py`). İçerik doğruluğu bu tabloda yok; LLM hakem sonuçları aşağıda (Faz 4.4).
 
 | Faz | Çalıştırma | Arama / model / prompt | Soru / hash | Cevap verdi (35) | Yanlış ret: model / arama | Çelişkili | Citation hatası | Beklenen maddeye atıf | Doğru ret (5) | Ort. üretim |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -187,6 +196,37 @@ v2 satırı 2.6'daki ret tanımı düzeltmesinden sonra yeniden puanlandı (33 /
   - Gerekçeli retlerde küçük içerik hataları var: v2 u02 "kaynaklar idare mahkemesine başvurma hakkını içermez" diyor, oysa 4982 m.13 idari yargıdan söz ediyor. Ret doğru, gerekçe kısmen yanlış. İçerik doğruluğu Faz 4.4'te.
 - **Süre ölçümü makine yüküne bağlı:** aynı yapılandırma ilk çalıştırmada ort. 16.1 sn/soru, Cem'in tekrarında 4.4 sn/soru (toplam 3 dk). Retler ~1 sn (kısa çıktı), uzun liste cevapları 15-18 sn. Süreyi karşılaştırırken aynı koşulda ölçülmeli.
 - **Determinizm:** temperature 0 + seed ile bile çıktı, Ollama'nın önbellek durumuna göre küçük farklar gösterebiliyor. Bu çalıştırmanın sayıları, aynı gün yapılan geçici ölçümle birebir aynı çıktı.
+
+### LLM hakem (Faz 4.4): cevap doğruluğu, faithfulness, atıf doğruluğu
+
+Hakem `qwen2.5:14b-instruct`, prompt `prompts/judge/v1.yaml`, temperature 0. Tek çağrıda etiketleri döner (doğru / kısmen / yanlış ve iddia listesi); skorları kod hesaplar:
+
+- **Doğruluk:** cevap `answer_hint` ile karşılaştırılır. doğru = 1, kısmen = 0.5, yanlış = 0. Ret edilen soru hakeme gitmez, 0 sayılır. "Cevaplananda" sütunu retleri dışarıda bırakır.
+- **Faithfulness:** cevaptaki iddiaların yüzde kaçı bağlamda var (soru başına, sonra ortalama).
+- **Atıf doğruluğu:** `[K]` etiketli iddiaların yüzde kaçında etiketin gösterdiği kaynak iddiayı gerçekten destekliyor (bütün atıflı iddialar tek havuzda, mikro ortalama). Var olmayan bir `[K]`'ye atıf desteklenmiyor sayılır.
+
+| Set | Çalıştırma | Doğru / kısmen / yanlış / ret | Doğruluk | Doğruluk (cevaplananda) | Faithfulness | Atıf doğruluğu | Desteklenmeyen atıf | Süre |
+|---|---|---|---|---|---|---|---|---|
+| Zor (10) | `phase2_hard_answers_dense_v2` | 2 / 1 / 1 / 6 | 0.25 | 0.62 | 0.75 | 0.88 (7/8) | 1 | 3 dk |
+| Golden (100) | `phase4_g100_answers_dense_v2` | 53 / 29 / 4 / 13 (+1 bilinmiyor) | 0.68 | 0.79 | 0.92 | 0.87 (199/228) | 29 | 78 dk |
+
+Köken bazlı (golden):
+
+| Köken | n | Doğru / kısmen / yanlış / ret | Doğruluk (cevaplananda) | Faithfulness | Atıf doğruluğu |
+|---|---|---|---|---|---|
+| `web_kvkk_100_soru` | 50 | 27 / 15 / 1 / 7 | 0.80 | 0.95 | 0.86 |
+| `web_kvkk_100_soru_birlesik` (çok maddeli) | 3 | 1 / 2 / 0 / 0 | 0.67 | 0.62 | 0.55 |
+| `web_akdeniz_657_test` | 37 | 23 / 9 / 3 / 1 | 0.79 | 0.89 | 0.94 |
+| `web_memurlar_net_izinler` | 10 | 2 / 3 / 0 / 5 | 0.70 | 0.95 | 0.91 |
+
+**Bulgular**
+- **h02 yakalandı:** Faz 2'de bütün kod kontrollerinden temiz geçen h02 ("ailemin fotoğrafları kanuna tabidir") hakemden **yanlış**, faithfulness 0, atıf doğruluğu 0 aldı. 4.4'ün asıl amacı buydu.
+- **Golden'da 4 yanlış:** kv44 (Kurum'un görevleri sorulmuş, cevap Kurul'un görevlerini sayıyor), dm06 (kooperatif istisnasını tersine çeviriyor), dm18 (aylığın ödendiği yeri ters söylüyor), dm28 ("liyakat" yerine başka ilke). Dördünde de atıf geçerli, yani kod kontrolü temiz.
+- **Gizli ret:** dm26'da model "bulunamadı" diyor ama ret kalıbına uymadığı için kod cevap saydı; hakem "bilinmiyor" dedi. Ret tespitinin kaçırdığı bir biçim.
+- **Hakem kısmen'e cömert:** elle kontrol listesinde kv05 (cevap konu dışı, 657'deki tazminattan bahsediyor) ve dm46 (beklenen "evet", cevap "hayır") **kısmen** aldı; ikisi de yanlış olmalıydı. 29 kısmen kararın bir kısmı aslında yanlış; doğruluk skoru bu yüzden iyimser okunmalı. Elle kontrolün sonucu `notlar/phase4.md`'de.
+- **Faithfulness yüksek, doğruluk daha düşük:** model çoğunlukla bağlamdaki cümleleri aktarıyor (0.92) ama soruyu kaçırabiliyor. Bağlama sadık olmak doğru cevap demek değil.
+- **Çok maddeli sorular en zayıf:** atıf doğruluğu 0.55; model birden çok maddeyi birleştirirken etiketleri karıştırıyor.
+- **Sınırlar:** hakem cevaplayan modelden büyük ama **aynı aileden** (Qwen2.5); aile içi yanlılık dışlanmadı, önlem olarak 10 karar elle kontrol ediliyor. Hakemin iddia ayırması da modele bağlı (en çok 8 iddia).
 
 ### Agent (Faz 3.5, `eval/agent.jsonl`, 8 çok adımlı soru)
 

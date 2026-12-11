@@ -99,15 +99,17 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 |---|---|
 | Arama (R@5) | dense 0.93, BM25 0.80, hibrit 0.90, dense + reranker **0.98**, hibrit + reranker 0.97 |
 | Cevap, prompt v2 (dense) | 100 sorudan 87 cevap; yanlış ret 9 (model) + 4 (arama), citation hatası 7 |
+| LLM hakem (`qwen2.5:14b`) | Doğruluk 0.68 (cevaplananda 0.79), faithfulness 0.92, atıf doğruluğu 0.87; 4 yanlış cevap, hepsi kod kontrolünden temiz geçmişti |
 
 - Yöntemlerin sırası eski setle aynı; hibrit yine dense'i geçmedi.
 - Dış kaynaklı sorular cevap tarafındaki zayıflığı gösterdi: model, doğru madde bağlamdayken 9 soruda "bulunamadı" dedi (eski sette 2).
+- Hakem, Faz 2'de kod kontrollerinden temiz geçen yanlış cevabı (h02) yakaladı. Hakem "kısmen" kararında cömert; ayrıntı ve sınırlar `results/README.md`'de.
 
 ### Sonraki ölçümler 🔄
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | Cevap kalitesi, parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
+| Faz 4 | Parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
 
 ## Mimari
 
@@ -127,10 +129,10 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compo
 | Alan | Şu an kullanılan | Planlanan ([PLAN.md](PLAN.md)) |
 |---|---|---|
 | Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
-| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 8B karşılaştırması, LLM hakem modeli (4.4) |
+| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 8B karşılaştırması |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
 | Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | Sabit boyutlu ve anlamsal parçalama, karşılaştırma (4.6) |
-| Eval | Kendi runner'ları: arama (Recall@k, MRR) ve cevap (ret, citation, uydurma); `pyyaml`, `pydantic-settings` | LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu; güven puanı; CI kapısı (GitHub Actions) |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, faithfulness, atıf doğruluğu); `pyyaml`, `pydantic-settings` | Güven puanı; CI kapısı (GitHub Actions) |
 | Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Compose: API + Qdrant + arayüz, `/documents`, `/ingest` |
 | MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | |
 | SQL | SQLite (salt-okunur, yetkilendiricili) | |
@@ -182,7 +184,7 @@ curl localhost:8000/metrics
 |---|---|
 | `GET /health` | Ollama ve Qdrant'a erişimi tek tek kontrol eder; biri bozuksa 503 |
 | `POST /search` | Soruya en yakın `n` parçayı döner (`retriever`: dense, bm25, hybrid, *_rerank) |
-| `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`) |
+| `POST /ask` | Cevap + kaynaklar (atıf yapılanlar işaretli) + doğrulama uyarıları (`issues`). `"verify_citations": true` ile LLM hakem her atfı kontrol eder, desteklenmeyen atıf uyarı olarak eklenir (~20-30 sn ek süre) |
 | `GET /madde` | Bir maddenin tam metni (`kanun=4734&madde=21`, `madde=geçici 1` gibi); yoksa 404 |
 | `POST /sql` | Salt-okunur SQL (`kanunlar`, `maddeler`); yalnızca tek SELECT, reddedilen sorgu 400 |
 | `GET /metrics` | Prometheus: istek sayısı/süresi, arama ve üretim süreleri, ret / çelişkili / citation hatası sayaçları |

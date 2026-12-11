@@ -24,9 +24,10 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field, field_validator
 
-from app.answer import PROMPTS, ask
+from app.answer import DEFAULT_CONTEXT_ITEM, PROMPTS, ask, format_context, load_prompt
 from app.config import settings
 from app.db import QueryRejected, run_query
+from app.judge import citation_issues, judge
 from app.retrieval import RETRIEVERS, get_article
 
 Retriever = Literal["dense", "bm25", "hybrid", "dense_rerank", "hybrid_rerank"]
@@ -80,6 +81,8 @@ class AskRequest(BaseModel):
     retriever: Retriever = "dense"
     prompt_version: str | None = None
     collection: str | None = Field(None, pattern=COLLECTION_PATTERN)
+    # Faz 4.4: hakem modeli atıfları içerikçe de kontrol eder (cevap başına bir hakem çağrısı, yavaşlatır)
+    verify_citations: bool = False
 
     @field_validator("prompt_version")
     @classmethod
@@ -159,10 +162,24 @@ def ask_endpoint(req: AskRequest) -> AskResponse:
         OUTCOME.labels("contradictory").inc()
     if r.check and not r.check.ok:
         OUTCOME.labels("citation_error").inc()
+    issues = r.issues()
+    if req.verify_citations and not r.refused:
+        t = time.perf_counter()
+        try:
+            item = load_prompt(r.prompt_version).get("context_item", DEFAULT_CONTEXT_ITEM)
+            v = judge(req.question, r.answer, format_context(r.sources, item), len(r.sources))
+        except Exception as e:
+            raise _upstream_error(e) from e
+        r.seconds["judge"] = round(time.perf_counter() - t, 2)
+        STAGE.labels("judge").observe(r.seconds["judge"])
+        found = citation_issues(v)
+        if found:
+            OUTCOME.labels("unsupported_citation").inc()
+        issues += found
     return AskResponse(
         answer=r.answer, refused=r.refused, contradictory=r.contradictory,
         sources=[SourceOut(n=s.n, source=s.source, madde=s.madde, cited=s.n in r.cited) for s in r.sources],
-        issues=[Issue(level=lvl, message=msg) for lvl, msg in r.issues()],
+        issues=[Issue(level=lvl, message=msg) for lvl, msg in issues],
         prompt_version=r.prompt_version, model=r.model, retriever=r.retriever, seconds=r.seconds)
 
 
