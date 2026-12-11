@@ -10,7 +10,7 @@
 | 1 | RAG temeli | Madde bazlı chunking, bge-m3 + Qdrant, dense arama, 40 soruluk eval seti ve runner | LLM, RAG, vektör DB | ✅ |
 | 2 | Arama kalitesi + cevap | BM25 + RRF, reranker, `/ask`, citation doğrulama, prompt v1→v2, zor set, uydurma tuzakları | Prompt sürümleme, halüsinasyon, RAG retrieval eval | ✅ |
 | 3 | MCP ve agent | TypeScript MCP server, agent, SQL aracı + guardrail | MCP araç/agent mimarisi, TS/JS, SQL | ✅ |
-| 4 | Ölçüm | Cevap doğruluğu, faithfulness ve atıf doğruluğu (LLM hakem), parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, 2 model karşılaştırması | Open-weight modeller, retrieval değerlendirme | 🔄 |
+| 4 | Ölçüm | Answer correctness, faithfulness, citation precision ve answer relevance (LLM-as-a-judge), nDCG@k, parçalama stratejisi karşılaştırması, CI regression gate, güven puanı | Retrieval ve generation değerlendirme | 🔄 |
 | 5 | Dağıtım + hazırlık | Docker Compose + seed script, `/documents` + `/ingest`, README | Linux/container, REST | ⬜ |
 
 ## Akış (hedef mimari)
@@ -61,10 +61,10 @@ Belge yükleme: /ingest (5.7) → seçilen parçalama stratejisi (4.6) → dense
 
 Kalan süre kısıtlı. Faz 3-5 öncelik sırasına göre kısaltıldı. Ölçüt: işin projenin bir başlığını (MCP/agent, SQL, güvenlik, değerlendirme, container) **ölçülmüş** olarak gösterip göstermediği ve süresi.
 
-- **Kesin yapılacak:** 3.1, 3.3, 3.4, 3.5, 4.4, 4.6, 4.7, 4.9, 5.1, 5.5, 5.7
-- **Kısaltıldı:** 3.2 (önce stdio, HTTP vakit kalırsa), 4.5 (3 yerine 2 model)
-- **Bilinçli olarak yapılmıyor** (gerekçesiyle, aşağıda ⛔)
-- **Süre daralırsa çıkarma sırası:** önce 4.5, en son 3.2. 4.4 ve 3.4'e dokunulmaz.
+- **Kesin yapılacak:** 3.1, 3.3, 3.4, 3.5, 4.4, 4.6, 4.7, 4.8, 4.9, 5.1, 5.5, 5.7 (4.8 nDCG@k, 2026-12-11'de eklendi)
+- **Kısaltıldı:** 3.2 (önce stdio, HTTP vakit kalırsa)
+- **Bilinçli olarak yapılmıyor** (gerekçesiyle, aşağıda [Kesilenler ⛔](#kesilenler-))
+- **Süre daralırsa çıkarma sırası:** en son 3.2. 4.4 ve 3.4'e dokunulmaz.
 
 ## Faz 3: MCP, agent, SQL ✅
 
@@ -77,7 +77,15 @@ Kalan süre kısıtlı. Faz 3-5 öncelik sırasına göre kısaltıldı. Ölçü
 | 3.5 ✅ | Agent: MCP üzerinden araç seçip çağırıyor | "4734'te kaç madde var + 21. madde ne diyor?" tipi çok adımlı soru. `mcp/src/agent.ts`: MCP istemcisi + Qwen tool calling, araç hatası modele geri verilir, iç içe argüman onarımı (`repairArgs`), adım sınırı. 8 soruluk set (`eval/agent.jsonl`): agent-v1 5/8 → agent-v2 araç 8/8, tam bilgi 6/8. Kalan hatalar: çok parçalı cevapta bir parçayı unutma (a01), JOIN yerine yanlış SQL düzeltmesi (a04). Arayüzde Agent sekmesi: araç adımları canlı görünür, eval sorularında araç/bilgi kontrolü |
 
 
-## Faz 4: Ölçüm ve model karşılaştırması 🔄
+## Faz 4: Ölçüm 🔄
+
+**Sıra (2026-12-11 kararı):** önce LLM hakemine bağlı olmayanlar, sonra hakem v2, en son hakeme dayanan güven puanı.
+
+1. 4.8 nDCG@k
+2. 4.7 CI regression gate
+3. 4.6 parçalama karşılaştırmasının retrieval kısmı (Recall@k, MRR, nDCG@k); generation kısmı hakem v2'den sonra
+4. 4.4 hakem prompt v2 + human evaluation → 4.4 ✅
+5. 4.9 güven puanı (citation coverage ve completeness hakeme dayanıyor, bu yüzden v2'den sonra)
 
 | # | İş | Bitti sayılır |
 |---|---|---|
@@ -85,12 +93,21 @@ Kalan süre kısıtlı. Faz 3-5 öncelik sırasına göre kısaltıldı. Ölçü
 | 4.1 | ✅ **17 ek soru** (parafraz 7, cok_madde 5, cevapsiz 5) | `golden.jsonl` 40 soru (Faz 1'de yapıldı) |
 | 4.2 | ✅ Eval runner: Recall@k, MRR, kategori bazlı | Tek komutla rapor (Faz 1'de yapıldı; Faz 2-4'te yeni retriever'larla çalıştırılacak) |
 | 4.3 | ✅ Köken bazlı rapor (`llm_draft_reviewed` / `claude_assisted_reviewed`) | Sızıntı payı sayıyla görünüyor (Faz 1'de yapıldı) |
-| 4.4 🔄 | **Cevap kalitesi, LLM hakem** (kendi puanlayıcılar): (1) **cevap doğruluğu**: cevap golden `answer_hint` ile karşılaştırılır; (2) **faithfulness**: cevaptaki her iddia bağlamda var mı; (3) **atıf doğruluğu**: her iddia + `[K]` çifti için kaynak iddiayı gerçekten destekliyor mu. Aynı atıf kontrolü `/ask`'te de çalışır: desteklenmeyen atıf kullanıcıya uyarı olarak gösterilir | Golden + zor set için üç ayrı skor, kategori bazlı ve arama skorlarından ayrı raporlanıyor. Hakem cevaplayan modelden farklı ve daha büyük (aynı modelin kendini puanlaması yanlı); hakem kararları 10 soruda elle kontrol edildi. Her pipeline değişikliğinde tek komutla yeniden koşuluyor. **Öncelik 1:** Faz 2'de h02 yanlış olduğu halde tüm kod kontrollerinden temiz geçti **Sonuç:** hakem `qwen2.5:14b-instruct` (cevaplayandan büyük, aynı aile). h02 yanlış bulundu. Golden'da doğruluk 0.68 (cevaplananda 0.79), faithfulness 0.92, atıf doğruluğu 0.87; zor sette 0.25 / 0.75 / 0.88. `/ask` `verify_citations` ile çalışıyor. Kalan: 10 kararın elle kontrolü (`judge_rapor.md`) |
-| 4.5 | Model karşılaştırması: Qwen2.5 · Llama 3.1 8B | Doğruluk + hız tablosu (kısaltıldı: 3 yerine 2 model; her model GB'larca indirme + uzun eval) |
+| 4.4 🔄 | **Generation kalitesi, LLM-as-a-judge** (kendi puanlayıcılar): (1) **answer correctness**: cevap golden `answer_hint` (reference answer) ile karşılaştırılır; (2) **faithfulness**: cevaptaki her iddia bağlamda var mı; (3) **citation precision**: her iddia + `[K]` çifti için kaynak iddiayı gerçekten destekliyor mu; (4, v2) **answer relevance**: cevap soruya mı cevap veriyor. Aynı atıf kontrolü `/ask`'te de çalışır: desteklenmeyen atıf kullanıcıya uyarı olarak gösterilir | Golden + zor set için ayrı skorlar, kategori bazlı ve retrieval skorlarından ayrı raporlanıyor. Hakem cevaplayan modelden farklı ve daha büyük (aynı modelin kendini puanlaması yanlı); hakem kararları 10 soruda elle kontrol edildi (human evaluation, human-judge agreement). Her pipeline değişikliğinde tek komutla yeniden koşuluyor. **Öncelik 1:** Faz 2'de h02 yanlış olduğu halde tüm kod kontrollerinden temiz geçti. **Sonuç (hakem v1):** hakem `qwen2.5:14b-instruct` (cevaplayandan büyük, aynı aile). h02 yanlış bulundu. Golden'da answer correctness 0.68 (cevaplananda 0.79), faithfulness 0.92, citation precision 0.87; zor sette 0.25 / 0.75 / 0.88. `/ask` `verify_citations` ile çalışıyor. **Not:** hakem v1'de leniency bias var; golden answer correctness 0.68 bir üst sınır. v1'in "kısmen" tanımı ("önemli bir parça eksik ya da yanlış") ana hükmü ters cevapları da 0.5 sayıyor (dm46 evet/hayır ters, dm25 yanlış ceza türü, kv05 konu dışı); faithfulness konu dışı cevaba 1.00 vermiş (kv05). **Kalan:** prompt v2 (incorrect = ana hüküm yanlış ya da konu dışı; yeni boyut answer relevance), v1 ile aynı 100 cevapta karşılaştırma, human evaluation yeni bir 10'luk örnekle. v2 ve human evaluation 4.9'dan önce |
+| 4.5 ⛔ | ~~Model karşılaştırması: Qwen2.5 · Llama 3.1 8B~~ | Kesildi, gerekçe aşağıda [Kesilenler](#kesilenler-) |
 | 4.6 | **Parçalama stratejisi karşılaştırması**, üç strateji değiştirilebilir: (1) sabit boyut + örtüşme (baz çizgisi), (2) yapıya duyarlı: madde bazlı (mevcut), (3) anlamsal: ardışık cümlelerin embedding benzerliği düşünce bölünür. Her strateji ayrı koleksiyon; her parçada strateji adı ve kapsadığı madde(ler) metadata'da | Aynı eval (Recall@k, MRR ve 4.4 cevap metrikleri) üç stratejide koşuldu; hangi stratejinin hangi metrikte kazandığını gösteren rapor. Eval etiketleri madde düzeyinde: birden çok maddeyi kapsayan parça, kapsadığı her madde için isabet sayılır |
 | 4.7 | **CI regresyon kapısı:** her pull request'te GitHub Actions eval'i çalıştırır; Recall@10, `main`'deki referans sonuca göre 1 puandan (0.01) fazla düşerse PR başarısız olur. Workflow içinde Qdrant servis konteyneri ve Ollama (`bge-m3`) ayağa kalkar, korpus indekslenir, golden set koşulur, `metrics.json` referansla karşılaştırılır. Soru seti dosyası versiyonlu (hash). Korpus PDF'leri şu an git'te değil (`.gitignore`): CI için repoya eklenir (kamuya açık, ~3 MB) ya da workflow'da indirilir | Kapı bağlı ve **kasten kötü bir değişiklikle kırıldığı gösterildi** (örnek PR: kırmızı CI). Karşılaştırma raporu PR'da görünüyor. Not: 35 cevaplı soruda tek soru ≈ 0.03, yani tek bir sorunun kaçması bile kapıyı kırar |
+| 4.8 | **nDCG@k** eval runner'a eklenir (`scripts/run_eval.py`), Recall@k ve MRR'nin yanında, kategori bazlı | Tüm `phase4_g100_*` çalıştırmalarında nDCG@5 ve nDCG@10 var. Eski çalıştırmalar `per_question.jsonl`'daki sıralardan hesaplanabiliyorsa yeniden koşulmaz |
 | 4.9 | **Güven puanı** (composite confidence score), her cevapla birlikte döner: (1) **retrieval confidence**: üst parçaların alaka skoru (dense benzerliği / reranker skoru); (2) **citation coverage**: iddiaların yüzde kaçının doğrulanmış atfı var (4.4 hakemi); (3) **answer completeness**: sorunun tüm parçaları cevaplandı mı (4.4 hakemi). Retrieval confidence eşiğin altındaysa model cevap üretmez (**abstention**): ne bulunduğu, ne bulunamadığı ve elle bakılacak maddeler yapılandırılmış olarak döner | `/ask` yanıtında ve Soru sor ekranında boyut boyut görünüyor. Eşik golden'la değil ayrı bir setle seçildi (test setine göre ayar olmasın); cevapsız sorularda ret oranı ve cevaplı sorularda yanlış ret oranı eşikle birlikte raporlandı |
 
+
+## Kesilenler ⛔
+
+Bilinçli olarak yapılmayan işler, gerekçesiyle.
+
+| # | İş | Gerekçe | Karar |
+|---|---|---|---|
+| 4.5 | Model karşılaştırması (Qwen2.5 · Llama 3.1 8B) | Projenin hedeflediği iki kapsamda (retrieval eval ve hibrit aramalı RAG pipeline'ı) model karşılaştırması yok. Her model GB'larca indirme ve 100 soruda uzun eval demek; süre ölçülmüş işlere (4.6, 4.7, 4.9) daha iyi harcanır. Agent'ın kalan iki hatasının (a01, a04) 7B sınırı olup olmadığı açık soru olarak kalıyor | 2026-12-11 |
 
 ## Faz 5: Dağıtım ve hazırlık ⬜
 

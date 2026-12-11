@@ -239,6 +239,24 @@ Bu bir **iddia**. Model seçimi, aynı eval setinde Qwen, Llama 3.1 8B ve Gemma 
 
 Ayrı ölçmenin değeri: Cevap yanlışsa suç **aramada** mı (doğru madde gelmedi) yoksa **modelde** mi (madde geldi ama yanlış okundu), bunu ayırt edebilmek.
 
+### Standart İngilizce eval terimleri
+Repoda (PLAN, README, raporlar, metrik anahtarları) bu adlar kullanılır; açıklamalar Türkçe. Adların çoğu RAGAS ve ALCE gibi yaygın eval araçlarından.
+
+| Terim | Bizdeki karşılığı | Ne ölçer |
+|---|---|---|
+| **Recall@k** (hit rate@k) | Arama isabeti | Doğru madde ilk k sonuçta var mı |
+| **MRR** (Mean Reciprocal Rank) | Sıra puanı | Doğru madde kaçıncı sırada: 1. sıra 1, 2. sıra 1/2 |
+| **nDCG@k** | Sıralama kalitesi | Birden çok doğru madde olduğunda da sıralamayı puanlar; üstteki isabet daha değerli |
+| **Answer correctness** | Cevap doğruluğu | Cevap, referans cevapla (`answer_hint`, ground truth) uyuşuyor mu |
+| **Faithfulness** (groundedness) | Sadakat | Cevaptaki iddialar verilen bağlamda var mı; halüsinasyonun tersi |
+| **Citation precision** | Atıf doğruluğu | Atıf yapılan kaynak, iddiayı gerçekten destekliyor mu |
+| **Answer relevance** | Soruyla ilgisi | Cevap soruya mı cevap veriyor (konu dışı cevap burada düşer) |
+| **Refusal** / **false refusal** | Ret / yanlış ret | Model "bulunamadı" diyor mu; cevap bağlamdayken reddetmek yanlış ret |
+| **LLM-as-a-judge** | LLM hakem | Cevabı başka (daha büyük) bir modelin puanlaması |
+| **Leniency bias** | Hakemin cömertliği | Hakemin yanlış cevaba gereğinden yüksek puan vermesi |
+| **Human evaluation**, **human-judge agreement** | Elle kontrol, uyuşma oranı | Hakem kararlarının insanla ne sıklıkla aynı olduğu |
+| **Regression gate** | CI regresyon kapısı | Metrik referansın altına düşerse değişikliği reddeden otomatik kontrol |
+
 ### Prompt sürümleri: v1'e karşı v2
 Prompt **kod gibi** ele alınır. `v1.yaml` değiştirilmez, `v2.yaml` oluşturulur ve değişiklik notu yazılır. Her cevabın logunda hangi sürümün kullanıldığı kaydedilir. İki sürüm golden set'te karşılaştırılır:
 
@@ -440,7 +458,7 @@ Kaynak: 27 AI project.
 - **OpenAI API (GPT-4o, 4o-mini), Claude API (Sonnet, Haiku, Opus)**: Bulut LLM servisleri. Veri dışarı gittiği için kullanmıyoruz.
 - **Ollama** ✅: Açık modelleri yerelde tek komutla çalıştırır.
 - **vLLM** 🔜 (anlatım): Üretimde GPU üzerinde çok kullanıcıya hizmet veren LLM sunucusu.
-- **Llama 3.1 8B** 🔜: Açık ağırlıklı model. Faz 4'te Qwen ile karşılaştırma (4.5).
+- **Llama 3.1 8B** ⛔: Açık ağırlıklı model. Qwen ile karşılaştırma (4.5) kesildi; gerekçe PLAN'da (Kesilenler).
 - **LiteLLM**: Farklı LLM sağlayıcılarını tek API arkasında birleştirir.
 - **instructor**: LLM çıktısını Pydantic şemasına uymaya zorlar.
 

@@ -39,7 +39,7 @@ Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, 
 
 - **Madde bazlı chunking:** Kanunlar madde sınırından bölünür, Türkçe büyük/küçük harf (İ/ı) farkı ve çakışan madde numaraları için deterministik ID (uuid5) kullanılır. ✅
 - **Dense arama:** `bge-m3` embedding + Qdrant. ✅
-- **Dış kaynaklı golden set:** 100 soru (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, 657 eğitim testi, memurlar.net), her sorunun beklenen maddesi kanun metniyle kontrol edildi. ✅
+- **Dış kaynaklı golden set:** 100 soru (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, 657 eğitim testi, memurlar.net), her sorunun beklenen maddesi kanun metniyle kontrol edildi. Yalnızca 6698 ve 657'yi kapsıyor; 4734 ve 4982 yalnızca `golden_v1`'de. ✅
 - **İlk eval seti (`golden_v1`):** 40 soru, 5 kategori (tek madde, kesin kelime, parafraz, çok madde, cevapsız). Her sorunun kökeni (`llm_draft_reviewed` / `claude_assisted_reviewed`) kayıtlı, böylece sorunun maddeye bakılarak yazılmasından doğan sızıntı payı ayrı raporlanır. ✅
 - **Kategori bazlı rapor:** Tek toplam sayıya değil, Recall@k ve MRR'ın kategori kırılımına bakılır. Her çalıştırma `results/` altına rapor, metrik ve soru bazlı sıra dosyası yazar. ✅
 - **Streamlit arayüzü:** Agent, soru sorma (dense ve hibrit yan yana), arama, eval sonuçları, karşılaştırma ve soru seti tek ekranda; her sekme hangi parçayı kullandığını gösterir. ✅
@@ -91,25 +91,27 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 | Agent (8 çok adımlı soru, agent-v2) | doğru araç **8/8**, tam bilgi 6/8 (agent-v1: 7/8, 5/8) |
 | SQL guardrail | 29 test: `DROP`, `;` zinciri, yorum hileleri, `WITH ... DELETE`, `load_extension`, sonsuz CTE durdu; tablo hiç bozulmadı |
 
-- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; Faz 4'teki model karşılaştırmasında (4.5) tekrar bakılacak.
+- **Agent'ın kalan hataları:** çok parçalı cevapta bir parçayı unutma (a01: "70" kayboluyor) ve JOIN gerektiren SQL'i yanlış düzeltme (a04). 7B modelin sınırı gibi görünüyor; model karşılaştırması (4.5) kesildiği için açık soru olarak kalıyor.
 
 ### Faz 4: yeni golden set (100 soru) ✅
+
+**Kapsam:** yeni set yalnızca iki kanunu kapsıyor: 6698 KVKK (53 soru) ve 657 Devlet Memurları (47). 4734 Kamu İhale ve 4982 Bilgi Edinme bu sette **yok**; bu iki kanun yalnızca eski 40 soruluk setle (`golden_v1`) ölçüldü.
 
 | Ölçüm | Sonuç |
 |---|---|
 | Arama (R@5) | dense 0.93, BM25 0.80, hibrit 0.90, dense + reranker **0.98**, hibrit + reranker 0.97 |
 | Cevap, prompt v2 (dense) | 100 sorudan 87 cevap; yanlış ret 9 (model) + 4 (arama), citation hatası 7 |
-| LLM hakem (`qwen2.5:14b`) | Doğruluk 0.68 (cevaplananda 0.79), faithfulness 0.92, atıf doğruluğu 0.87; 4 yanlış cevap, hepsi kod kontrolünden temiz geçmişti |
+| LLM-as-a-judge (`qwen2.5:14b`, hakem prompt v1) | Answer correctness 0.68 (cevaplananda 0.79), faithfulness 0.92, citation precision 0.87; 4 yanlış cevap, hepsi kod kontrolünden temiz geçmişti. **0.68 bir üst sınır:** hakem v1'de leniency bias var, ana hükmü ters cevaplar da "kısmen" (0.5) sayılıyor; v2 ve human evaluation 4.9'dan önce |
 
 - Yöntemlerin sırası eski setle aynı; hibrit yine dense'i geçmedi.
 - Dış kaynaklı sorular cevap tarafındaki zayıflığı gösterdi: model, doğru madde bağlamdayken 9 soruda "bulunamadı" dedi (eski sette 2).
-- Hakem, Faz 2'de kod kontrollerinden temiz geçen yanlış cevabı (h02) yakaladı. Hakem "kısmen" kararında cömert; ayrıntı ve sınırlar `results/README.md`'de.
+- Hakem, Faz 2'de kod kontrollerinden temiz geçen yanlış cevabı (h02) yakaladı. Hakem "kısmen" kararında cömert (leniency bias); ayrıntı ve sınırlar `results/README.md`'de.
 
 ### Sonraki ölçümler 🔄
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | Parçalama stratejisi karşılaştırması, CI regresyon kapısı, güven puanı, model karşılaştırması | 🔄 |
+| Faz 4 | nDCG@k, CI regression gate, parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
 
 ## Mimari
 
@@ -129,7 +131,7 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compo
 | Alan | Şu an kullanılan | Planlanan ([PLAN.md](PLAN.md)) |
 |---|---|---|
 | Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
-| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) | Llama 3.1 8B karşılaştırması |
+| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) | Model karşılaştırması kesildi (PLAN, Kesilenler) |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
 | Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | Sabit boyutlu ve anlamsal parçalama, karşılaştırma (4.6) |
 | Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, faithfulness, atıf doğruluğu); `pyyaml`, `pydantic-settings` | Güven puanı; CI kapısı (GitHub Actions) |
