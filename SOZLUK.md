@@ -246,7 +246,7 @@ Repoda (PLAN, README, raporlar, metrik anahtarları) bu adlar kullanılır; aç�
 |---|---|---|
 | **Recall@k** (hit rate@k) | Arama isabeti | Doğru madde ilk k sonuçta var mı |
 | **MRR** (Mean Reciprocal Rank) | Sıra puanı | Doğru madde kaçıncı sırada: 1. sıra 1, 2. sıra 1/2 |
-| **nDCG@k** | Sıralama kalitesi | Birden çok doğru madde olduğunda da sıralamayı puanlar; üstteki isabet daha değerli |
+| **nDCG@k** | Sıralama kalitesi | Birden çok doğru madde olduğunda da sıralamayı puanlar; üstteki isabet daha değerli. Denendi, bu sette MRR'a ek bilgi vermediği için kaldırıldı (PLAN, Kesilenler) |
 | **Answer correctness** | Cevap doğruluğu | Cevap, referans cevapla (`answer_hint`, ground truth) uyuşuyor mu |
 | **Faithfulness** (groundedness) | Sadakat | Cevaptaki iddialar verilen bağlamda var mı; halüsinasyonun tersi |
 | **Citation precision** | Atıf doğruluğu | Atıf yapılan kaynak, iddiayı gerçekten destekliyor mu |

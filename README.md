@@ -111,7 +111,7 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | nDCG@k, CI regression gate, parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
+| Faz 4 | CI regression gate, parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
 
 ## Mimari
 
