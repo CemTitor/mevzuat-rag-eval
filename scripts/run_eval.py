@@ -11,6 +11,9 @@
 Ölçüm kuralları:
   - Bir soru "bulundu" sayılır: beklenen (kaynak, madde) ilk k parçanın içindeyse.
   - Sıra madde bazındadır: aynı maddenin ikinci parçası sırayı ilerletmez.
+  - Birden çok maddeyi kapsayan parça (sabit/anlamsal parçalama, Faz 4.6) kapsadığı her madde için
+    isabettir ve tek bir sıra sayılır: modele giden bağlam parça parça, ilk k parça = ilk k sıra.
+    Madde parçalarında bu, eski madde sıralamasıyla aynı sonucu verir.
   - cok_madde: Recall@k = beklenen maddelerin kaçta kaçı ilk k'da.
   - cevapsiz: arama metriği yoktur (doğru davranış reddetmek); cevap üretimi gelince ölçülür.
 """
@@ -34,24 +37,27 @@ DEPTH = 20  # her sorguda kaç parça çekilir
 
 from app.config import settings  # noqa: E402
 from app.retrieval import RETRIEVERS  # noqa: E402  (dense, bm25, hybrid, ...)
+from app.text import covered_maddeler  # noqa: E402
 
 
 # ---------- metrikler (saf fonksiyonlar, test edilir) ----------
 
-def article_ranking(hits: list[dict]) -> list[tuple[str, str]]:
-    """Parça listesini tekrar etmeyen madde listesine çevirir (sıra korunur)."""
-    seen, out = set(), []
+def article_ranking(hits: list[dict]) -> list[frozenset[tuple[str, str]]]:
+    """Parça listesini sıra birimlerine çevirir: her birim, parçanın kapsadığı ve daha önce görülmemiş
+    (kaynak, madde) kümesi. Yeni madde getirmeyen parça (aynı maddenin ikinci parçası) sırayı ilerletmez."""
+    seen: set[tuple[str, str]] = set()
+    out = []
     for h in hits:
-        key = (h["source"], h["madde"])
-        if key not in seen:
-            seen.add(key)
-            out.append(key)
+        new = frozenset((h["source"], m) for m in covered_maddeler(h)) - seen
+        if new:
+            seen |= new
+            out.append(new)
     return out
 
 
-def score_question(expected: list[dict], ranking: list[tuple[str, str]]) -> dict:
+def score_question(expected: list[dict], ranking: list[frozenset[tuple[str, str]]]) -> dict:
     exp = [(e["source"], e["madde"]) for e in expected]
-    ranks = [ranking.index(e) + 1 if e in ranking else None for e in exp]
+    ranks = [next((i + 1 for i, unit in enumerate(ranking) if e in unit), None) for e in exp]
     found = [r for r in ranks if r is not None]
     first = min(found) if found else None
     return {

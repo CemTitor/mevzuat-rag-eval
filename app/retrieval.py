@@ -14,7 +14,7 @@ from functools import lru_cache
 from rank_bm25 import BM25Okapi
 
 from app.config import chunks_path_for, settings
-from app.text import tokenize, tr_upper
+from app.text import embed_text, tokenize, tr_upper
 
 RRF_K = 60       # RRF sabiti (literatürdeki standart değer)
 FUSE_DEPTH = 50  # her listeden kaç sonuç birleştirmeye girer
@@ -28,8 +28,8 @@ def load_chunks(collection: str) -> list[dict]:
 
 
 def _doc_text(c: dict) -> str:
-    # Dense ile aynı metin: kaynak + madde etiketi de aranabilir olsun ("4734 madde 21").
-    return f"{c['source']} {c['madde']}\n{c['text']}"
+    # Dense ile aynı metin (madde stratejisinde kaynak + madde etiketi de aranabilir: "4734 madde 21").
+    return embed_text(c)
 
 
 # ---------- dense ----------

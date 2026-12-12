@@ -45,6 +45,30 @@ uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2 --only
 
 Bir cevap çalıştırmasının (`answers.jsonl`) üstüne koşar; bağlamı aynı arama ayarlarıyla yeniden kurar ve farklıysa `context_mismatch` olarak işaretler. Aynı klasöre `judge.jsonl` (soru başına karar ve iddialar), `judge_metrics.json` ve `judge_rapor.md` (kategori/köken tabloları, yanlış ve kısmi cevaplar, desteklenmeyen atıflar, 10 kararlık elle kontrol listesi) yazar.
 
+### Parçalama karşılaştırması (Faz 4.6, retrieval)
+
+```bash
+uv run python -m scripts.ingest --strategy fixed --collection mevzuat_fixed
+uv run python -m scripts.ingest --strategy semantic --collection mevzuat_semantic   # cümleleri embed eder, ~2 dk
+uv run python -m scripts.run_eval --name phase4_g100_chunk_fixed_dense --retriever dense --collection mevzuat_fixed
+```
+
+| 100 soru | R@1 | R@5 | R@10 | MRR |
+|---|---|---|---|---|
+| dense, madde (mevcut) | 0.740 | 0.925 | 0.965 | 0.841 |
+| dense, sabit boyut | 0.755 | 0.955 | 0.980 | 0.846 |
+| dense, anlamsal | 0.725 | 0.940 | 0.970 | 0.826 |
+| BM25, madde / sabit / anlamsal | 0.50 / 0.60 / 0.56 | 0.80 / 0.84 / 0.83 | 0.87 / 0.90 / 0.88 | 0.64 / 0.72 / 0.68 |
+| hibrit, madde / sabit / anlamsal | 0.64 / 0.75 / 0.68 | 0.90 / 0.95 / 0.89 | 0.95 / 0.97 / 0.94 | 0.77 / 0.84 / 0.78 |
+| dense + reranker, madde / sabit / anlamsal | 0.82 / 0.85 / 0.83 | 0.985 / 0.985 / 0.96 | 0.99 / 0.99 / 0.97 | 0.90 / 0.92 / 0.89 |
+
+Dense, diğer setler: eski 40 soru R@1 0.84 / 0.73 / 0.69, MRR 0.95 / 0.86 / 0.81; zor set (10) MRR 0.61 / 0.45 / 0.55 (madde / sabit / anlamsal).
+
+- **Kural:** sabit ve anlamsal parça birden çok maddeyi kapsayabilir. Parça bir maddeyle en az 100 karakter (madde daha kısaysa tamamı) örtüşüyorsa o maddeyi kapsar ve her biri için isabet sayılır; parça tek sıra sayılır. Madde parçalarında sonuçlar eskisiyle birebir aynı (sıralar kontrol edildi).
+- **Bu kural sabit parçayı kayırıyor:** ilk 5 parça madde stratejisinde 5 madde, sabitte 7.4, anlamsalda 8.2 madde kapsıyor. Sabitin dense isabetlerinin 67/152'si parçanın ilk maddesi dışındaki bir maddeden. Yalnızca ilk madde sayılırsa dense R@5 sabitte 0.78, anlamsalda 0.74. Gerçek değer bu iki uç arasında; hangisine yakın olduğunu cevap tarafı gösterecek (doğru hüküm bağlama girdi mi).
+- **Boyut adil tutuldu:** medyan parça 826 (madde) / 795 (sabit) / 856 (anlamsal) karakter; ilk 5 parçanın metni 5033 / 3974 / 5082 karakter. Anlamsal bölme eşiği (75. yüzdelik) recall'a bakmadan, parça boyutu madde stratejisine yakın olsun diye seçildi.
+- **Karar:** retrieval sonuçları kazananı belirlemiyor; madde varsayılan kalıyor (kesin `MADDE X` atıfı da ancak onunla mümkün). Generation kısmı hakem v2'den sonra.
+
 ### CI regression gate (Faz 4.7)
 
 Her PR'da (ve main'e push'ta) aramayı etkileyen bir dosya değiştiyse (`app/text.py`, `embed.py`, `retrieval.py`, `config.py`, ingest, run_eval, ci_gate, golden set, PDF'ler, bağımlılıklar) GitHub Actions korpusu sıfırdan indeksler, 100 soruyu dense ile koşar ve `scripts/ci_gate.py` ile `eval/ci_baseline.json`'a karşılaştırır.

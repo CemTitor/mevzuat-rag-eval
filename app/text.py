@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass, field
 
 # "MADDE 21 –", "Madde 4-", "EK MADDE 3 –", "GEÇİCİ MADDE 1 –"
 _MADDE_RE = re.compile(
@@ -75,9 +75,26 @@ class Chunk:
     part: int        # uzun maddeler bölünürse parça no
     text: str
     occurrence: int = 0  # aynı etiketin belgede kaçıncı geçişi (0 = asıl kanun maddesi)
+    strategy: str = "madde"  # parçalama stratejisi (Faz 4.6): madde | fixed | semantic
+    maddeler: list[str] = field(default_factory=list)  # kapsadığı maddeler; boşsa [madde]
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def embed_text(c: dict) -> str:
+    """Embedding'e ve BM25'e giren metin. Madde stratejisinde etiket öne eklenir ("4734 MADDE 21"
+    sorgusu doğru yeri bulsun); bu yapıyı bilmek o stratejinin parçası. Sabit ve anlamsal
+    stratejiler madde sınırını bilmez: yalnızca kaynak adı eklenir (madde başlığı metnin içindeyse
+    zaten aranabilir)."""
+    if c.get("strategy", "madde") == "madde":
+        return f"{c['source']} {c['madde']}\n{c['text']}"
+    return f"{c['source']}\n{c['text']}"
+
+
+def covered_maddeler(c: dict) -> list[str]:
+    """Parçanın kapsadığı madde etiketleri (eski parça dosyalarında alan yok: [madde])."""
+    return c.get("maddeler") or [c["madde"]]
 
 
 def _split_long(text: str, max_chars: int, overlap: int) -> list[str]:
@@ -97,32 +114,45 @@ def _split_long(text: str, max_chars: int, overlap: int) -> list[str]:
     return parts
 
 
-def chunk_by_madde(text: str, source: str, max_chars: int = 1500, overlap: int = 200,
-                   strip_notes: bool = False) -> list[Chunk]:
+def prepare(text: str, strip_notes: bool = False) -> str:
+    """Ham belge metni → temizlenmiş metin. Bütün parçalama stratejileri aynı metinden başlar."""
     if strip_notes:
         text, _ = strip_footnotes(text)
-    text = clean(text)
-    matches = list(_MADDE_RE.finditer(text))
-    sections: list[tuple[str, str]] = []
+    return clean(text)
 
+
+def madde_spans(text: str) -> list[tuple[str, int, int, int]]:
+    """Temiz metindeki maddeler: (etiket, occurrence, başlangıç, bitiş). Madde stratejisi parçalar;
+    diğer stratejiler parçanın hangi maddeleri kapsadığını bununla bulur (eval etiketleri madde düzeyinde).
+
+    Aynı etiket bir belgede birden çok kez geçebilir: değiştirici kanunların eklediği
+    "Geçici Madde 1" numaralandırmayı sıfırdan başlatır. occurrence olmadan id'ler çakışır
+    ve Qdrant'ta ikinci madde birinciyi sessizce ezer."""
+    matches = list(_MADDE_RE.finditer(text))
+    sections: list[tuple[str, int, int]] = []
     if not matches:
-        sections.append(("TÜM METİN", text))
+        sections.append(("TÜM METİN", 0, len(text)))
     else:
         if matches[0].start() > 0 and text[: matches[0].start()].strip():
-            sections.append(("GİRİŞ", text[: matches[0].start()]))
+            sections.append(("GİRİŞ", 0, matches[0].start()))
         for i, m in enumerate(matches):
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-            label = tr_upper(re.sub(r"\s+", " ", m.group(1)).strip())
-            sections.append((label, text[m.start(): end]))
-
-    # Aynı etiket bir belgede birden çok kez geçebilir: değiştirici kanunların
-    # eklediği "Geçici Madde 1" numaralandırmayı sıfırdan başlatır. occurrence olmadan
-    # id'ler çakışır ve Qdrant'ta ikinci madde birinciyi sessizce ezer.
+            sections.append((tr_upper(re.sub(r"\s+", " ", m.group(1)).strip()), m.start(), end))
     seen: dict[str, int] = {}
-    chunks: list[Chunk] = []
-    for label, body in sections:
+    out = []
+    for label, start, end in sections:
         occ = seen.get(label, 0)
         seen[label] = occ + 1
+        out.append((label, occ, start, end))
+    return out
+
+
+def chunk_by_madde(text: str, source: str, max_chars: int = 1500, overlap: int = 200,
+                   strip_notes: bool = False) -> list[Chunk]:
+    text = prepare(text, strip_notes)
+    chunks: list[Chunk] = []
+    for label, occ, start, end in madde_spans(text):
+        body = text[start:end]
         for p, piece in enumerate(_split_long(body.strip(), max_chars, overlap)):
             if not piece:
                 continue
